@@ -15,7 +15,9 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        if (System.getenv("BEZORGROUTE_ARM64") == "true") {
+            ndk { abiFilters.add("arm64-v8a") }
+        }
         applicationId = "nl.routehelper.bezorgroute"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -29,11 +31,20 @@ android {
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    val signingPath = System.getenv("ANDROID_KEYSTORE_PATH")
+    if (signingPath != null) {
+        signingConfigs {
+            create("production") {
+                storeFile = file(signingPath)
+                storePassword = System.getenv("ANDROID_STORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+        buildTypes {
+            release {
+                signingConfig = signingConfigs.getByName("production")
+            }
         }
     }
 }

@@ -1,0 +1,95 @@
+name: Android ARM64
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: v2.0.1
+    outputs:
+      release: ${{ steps.apk.outputs.release }}
+      tag: ${{ steps.apk.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.4'
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - id: apk
+        env:
+          KEY_DATA: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          ANDROID_STORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_STORE_PASSWORD || '' }}
+          ANDROID_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEY_ALIAS || '' }}
+          ANDROID_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEY_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          version=$(awk '/^version:/ {split($2,a,"+"); print a[1]}' pubspec.yaml)
+          number=$((10000 + GITHUB_RUN_NUMBER))
+          tag="v$version-build.$number"
+          mode=debug
+          if [[ -n "$KEY_DATA$ANDROID_STORE_PASSWORD$ANDROID_KEY_ALIAS$ANDROID_KEY_PASSWORD" ]]; then
+            : "${KEY_DATA:?}" "${ANDROID_STORE_PASSWORD:?}" "${ANDROID_KEY_ALIAS:?}" "${ANDROID_KEY_PASSWORD:?}"
+            umask 077
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/route.jks"
+            trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+            printf '%s' "$KEY_DATA" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+            unset KEY_DATA
+            mode=release
+          else
+            echo "::warning::Debugbuild zonder vaste updatesleutel"
+          fi
+          env BEZORGROUTE_ARM64=true ORG_GRADLE_PROJECT_disable-abi-filtering=true \
+            flutter build apk --no-pub "--$mode" --target-platform android-arm64 --build-number "$number"
+          apk="BezorgRoute-$tag-arm64-$mode.apk"
+          cp "build/app/outputs/flutter-apk/app-$mode.apk" "$apk"
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" verify "$apk"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/files.txt"
+          grep -qx 'lib/arm64-v8a/libflutter.so' "$RUNNER_TEMP/files.txt"
+          if grep '^lib/' "$RUNNER_TEMP/files.txt" | grep -v '^lib/arm64-v8a/'; then
+            echo "::error::Onverwachte architectuur in APK"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release=$mode" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BezorgRoute-${{ steps.apk.outputs.tag }}-arm64-${{ steps.apk.outputs.release }}
+          path: v2.0.1/BezorgRoute-*.apk
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: needs.build.outputs.release == 'release' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          gh release create "$TAG" BezorgRoute-*.apk --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --title "BezorgRoute $TAG" --generate-notes

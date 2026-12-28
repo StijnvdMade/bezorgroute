@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'models/stop.dart';
+import 'theme.dart';
 import 'services/address_validator.dart';
 import 'services/maps_service.dart';
 import 'services/multi_page_route.dart';
@@ -25,14 +26,8 @@ class BezorgRouteApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'BezorgRoute', debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff18794e)),
-      scaffoldBackgroundColor: const Color(0xfff6f8f7),
-      appBarTheme: const AppBarTheme(backgroundColor: Color(0xfff6f8f7)),
-      cardTheme: CardThemeData(elevation: 0, color: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-    ),
+    theme: routeTheme(Brightness.light),
+    darkTheme: routeTheme(Brightness.dark),
     home: const RouteHome(),
   );
 }
@@ -461,7 +456,7 @@ class _RouteHomeState extends State<RouteHome> {
                       style: Theme.of(ctx).textTheme.titleMedium),
                     if (inferred != null) Padding(padding: const EdgeInsets.only(top: 5),
                       child: Text('Afgeleid uit stopnummering: $inferred bezorgstops',
-                        style: TextStyle(color: countMismatch ? Colors.red.shade800 : Colors.black87,
+                        style: TextStyle(color: countMismatch ? Theme.of(ctx).colorScheme.error : null,
                           fontWeight: countMismatch ? FontWeight.bold : FontWeight.normal))),
                     if (countMismatch) const Padding(padding: EdgeInsets.only(top: 7),
                       child: Text('ONVOLLEDIGE LIJST: het aantal herkende adressen wijkt af van de stopnummering. '
@@ -994,7 +989,10 @@ class _RouteHomeState extends State<RouteHome> {
           ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
               const CircularProgressIndicator(), const SizedBox(height: 16), Text(_busyMessage.isEmpty ? 'Even laden…' : _busyMessage, textAlign: TextAlign.center),
             ])))
-          : ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 20), children: [
+          : ListView(padding: EdgeInsets.symmetric(
+              horizontal: math.max(12.0, (MediaQuery.sizeOf(context).width - 720) / 2),
+              vertical: 8,
+            ), children: [
               if (_loading || _verifying) Card(child: Padding(padding: const EdgeInsets.all(15),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   LinearProgressIndicator(value: _verifying && _verificationTotal > 0
@@ -1024,14 +1022,14 @@ class _RouteHomeState extends State<RouteHome> {
                   'Veiligheid: bedien de app alleen wanneer je geparkeerd staat. '
                   'Controleer ook in je navigatie-app of alle stops en postcodes overeenkomen. '
                   'Afvinken gebeurt niet automatisch.',
-                  style: TextStyle(color: Colors.black54, fontSize: 12))),
+                  style: TextStyle(fontSize: 12))),
               ],
             ]),
     );
   }
 
   Widget _emptyCard() => Card(child: Padding(padding: const EdgeInsets.all(26), child: Column(children: [
-    const Icon(Icons.delivery_dining, size: 56, color: Color(0xff18794e)),
+    Icon(Icons.delivery_dining, size: 56, color: Theme.of(context).colorScheme.primary),
     const SizedBox(height: 14),
     Text('Klaar voor je bezorgroute?', style: Theme.of(context).textTheme.titleLarge),
     const SizedBox(height: 10),
@@ -1063,7 +1061,7 @@ class _RouteHomeState extends State<RouteHome> {
       if (_expectedStops != null || _expectedBoxes != null) ...[
         const SizedBox(height: 7),
         Text('Papieren lijst: ${_expectedStops ?? '?'} stops • ${_expectedBoxes ?? '?'} dozen',
-            style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            style: const TextStyle(fontSize: 12)),
       ],
       if (_totalsMismatch) ...[
         const SizedBox(height: 7),
@@ -1084,14 +1082,14 @@ class _RouteHomeState extends State<RouteHome> {
 
   Widget _metric(String title, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start,
     children: [Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-      Text(title, style: const TextStyle(fontSize: 11, color: Colors.black54))]);
+      Text(title, style: const TextStyle(fontSize: 11))]);
 
   Widget _nextRouteCard() {
     final targets = _nextGroup;
     final bad = targets.where((s) => !s.isReady).toList();
     return Card(child: Padding(padding: const EdgeInsets.all(17), child: Column(
       crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [const Icon(Icons.route_outlined, color: Color(0xff18794e)),
+        Row(children: [Icon(Icons.route_outlined, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 8),
           Expanded(child: Text(_activeGroup.isEmpty ? 'Volgende route' : 'Actieve route', style: Theme.of(context).textTheme.titleMedium)),
           IconButton(tooltip: 'Navigatie-instellingen', onPressed: _busy ? null : _showSettings, icon: const Icon(Icons.tune)),

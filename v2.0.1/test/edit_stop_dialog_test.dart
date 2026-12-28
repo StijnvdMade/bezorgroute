@@ -1,4 +1,5 @@
 import 'package:bezorgroute/models/stop.dart';
+import 'package:bezorgroute/theme.dart';
 import 'package:bezorgroute/widgets/edit_stop_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,36 @@ void main() {
     city: 'Testplaats', boxes: 2, check: AddressCheck.verified,
     latitude: 52.0, longitude: 4.0, state: StopState.delivered,
   );
+
+  testWidgets('Correct invalid box count in dark mode', (tester) async {
+    DeliveryStop? saved;
+    await tester.pumpWidget(MaterialApp(
+      theme: routeTheme(Brightness.dark),
+      home: Scaffold(body: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async {
+            saved = await editStopDialog(context, original);
+          },
+          child: const Text('Open'),
+        ),
+      )),
+    ));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final boxes = find.widgetWithText(TextField, 'Dozen');
+    await tester.ensureVisible(boxes);
+    await tester.enterText(boxes, '-1');
+    await tester.tap(find.text('Opslaan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vul een geheel getal vanaf 0 in.'), findsOneWidget);
+    expect(saved, isNull);
+    await tester.enterText(boxes, '3');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Opslaan'));
+    await tester.pumpAndSettle();
+    expect(saved?.boxes, 3);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final save in [true, false]) {
     testWidgets('Edit focused addition and ${save ? 'save' : 'cancel'}',

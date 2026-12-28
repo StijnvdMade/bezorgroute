@@ -3,6 +3,7 @@ import '../models/stop.dart';
 import 'modal_lifecycle.dart';
 
 Future<DeliveryStop?> editStopDialog(BuildContext context, DeliveryStop stop) {
+  String? boxesError;
   var hub = stop.isHub;
   return showSettledDialog<DeliveryStop>(
     context: context,
@@ -24,7 +25,12 @@ Future<DeliveryStop?> editStopDialog(BuildContext context, DeliveryStop stop) {
           Widget field(TextEditingController controller, String label,
               {TextInputType? keyboard}) => TextField(
             controller: controller, keyboardType: keyboard,
+            onChanged: controller == boxes && boxesError != null
+                ? (_) => redraw(() => boxesError = null)
+                : null,
             decoration: InputDecoration(labelText: label,
+              errorText: controller == boxes ? boxesError : null,
+              errorMaxLines: 3,
               border: const OutlineInputBorder(), isDense: true),
           );
           return AlertDialog(
@@ -66,8 +72,7 @@ Future<DeliveryStop?> editStopDialog(BuildContext context, DeliveryStop stop) {
                 final count = boxes.text.trim().isEmpty
                     ? null : int.tryParse(boxes.text.trim());
                 if (boxes.text.trim().isNotEmpty && (count == null || count < 0)) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
-                    content: Text('Ongeldig aantal dozen')));
+                  redraw(() => boxesError = 'Vul een geheel getal vanaf 0 in.');
                   return;
                 }
                 // Snapshot the data before dropping focus. The controller
