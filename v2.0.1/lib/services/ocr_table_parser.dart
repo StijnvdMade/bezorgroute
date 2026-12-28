@@ -18,6 +18,12 @@ class OcrCell {
   double get height => bottom - top;
 }
 
+class RowBand {
+  const RowBand(this.number, this.left, this.right, this.y, this.slope, this.pitch);
+  final int number;
+  final double left, right, y, slope, pitch;
+}
+
 /// Een vaste tabel wordt met behulp van de gedrukte STOP-kolom en de afstand
 /// tussen regels gereconstrueerd. Cruciaal: een ontbrekend stopnummer vergroot
 /// NOOIT de hoogte van de vorige rij. Daardoor kunnen twee adressen niet meer
@@ -61,7 +67,7 @@ class OcrTableParser {
     return int.tryParse(v.replaceAll(RegExp(r'[^0-9]'), ''));
   }
 
-  static ParseReport parse(List<OcrCell> input, {String fallbackText = ''}) {
+  static ParseReport parse(List<OcrCell> input, {String fallbackText = '', void Function(RowBand)? onRow}) {
     final cells = input.where((c) => c.text.trim().isNotEmpty &&
         c.width > 0 && c.height > 0).toList();
     if (cells.isEmpty) return _fallback(fallbackText);
@@ -96,12 +102,14 @@ class OcrTableParser {
     if (leftNumbers.isEmpty) return _fallback(fallbackText);
     final stopX = stopHeader?.x ?? _median(leftNumbers.map((c) => c.x));
     final stopMaxX = (stopX + timeX) / 2;
+    final duplicates = <int>{};
     final byNumber = <int, OcrCell>{};
     for (final c in leftNumbers) {
       final n = _number(c.text)!;
-      if (n < 1 || n > 160 || c.x >= stopMaxX ||
+      if (n < 1 || n > 250 || c.x >= stopMaxX ||
           (c.x - stopX).abs() > math.max(20, (timeX - stopX) * .43)) continue;
       final previous = byNumber[n];
+      if (previous != null && (previous.y - c.y).abs() > c.height) duplicates.add(n);
       if (previous == null || (c.x - stopX).abs() < (previous.x - stopX).abs()) {
         byNumber[n] = c;
       }
@@ -115,7 +123,7 @@ class OcrTableParser {
         final dn = anchors[j].key - anchors[i].key;
         if (dn < 1 || dn > 8) continue;
         final pitch = (anchors[j].value.y - anchors[i].value.y) / dn;
-        if (pitch > 7 && pitch < 110) pitches.add(pitch);
+        if (pitch > 6 && pitch < 250) pitches.add(pitch);
       }
     }
     // Een onbekende rijafstand mag niet betekenen dat we meerdere adresregels
@@ -184,13 +192,15 @@ class OcrTableParser {
             : double.infinity;
 
     final maxN = valid.keys.reduce(math.max);
+    final minN = valid.keys.reduce(math.min);
+    final centers = {for (var n = minN; n <= maxN; n++) n: rowY(n)};
     final rows = <int, List<OcrCell>>{};
     for (final c in data) {
-      if (c.y < rowY(1) - pitch * .49 || c.y > rowY(maxN) + pitch * .49) continue;
+
       var nearest = -1;
       var best = double.infinity;
-      for (var n = 1; n <= maxN; n++) {
-        final diff = (c.y - (rowY(n) + slope * (c.x - stopX))).abs();
+      for (var n = minN; n <= maxN; n++) {
+        final diff = (c.y - (centers[n]! + slope * (c.x - stopX))).abs();
         if (diff < best) { best = diff; nearest = n; }
       }
       if (nearest > 0 && best <= math.min(pitch * .47, pitch * .40 + c.height * .13)) {
@@ -199,9 +209,20 @@ class OcrTableParser {
     }
 
     final lines = <String>[];
-    final issues = <String>[];
-    for (var n = 1; n <= maxN; n++) {
+    final outside = data.where((c) => _time.hasMatch(c.text) || _postcode.hasMatch(c.text)).any((c) {
+      final center = c.y - slope * (c.x - stopX);
+      return center < centers[minN]! - pitch*.49 || center > centers[maxN]! + pitch*.49;
+    });
+    final issues = <String>[
+      if (outside) 'Adres of tijd buiten de tabel. Controleer de eerste en laatste rij.',
+      for (final number in duplicates) 'Stop $number staat meerdere keren in de STOP-kolom.',
+    ];
+    for (var n = minN; n <= maxN; n++) {
       final row = rows[n] ?? [];
+      final left = math.max(0.0, xMin - 12);
+      if (row.any((c) => c.x > stopMaxX) || !valid.containsKey(n)) {
+        onRow?.call(RowBand(n, left, xMax + 14, centers[n]! + slope * (left - stopX), slope, pitch));
+      }
       if (row.isEmpty) continue;
       final rowTime = row.where((c) => _time.hasMatch(c.text.trim()) &&
           c.x > stopMaxX && c.x < addressLeft).toList();
@@ -244,15 +265,19 @@ class OcrTableParser {
     final report = RouteParser.parse(lines.join('\n'));
     // Dubbele postcodes mogen niet ongemerkt door PDOK als een ander adres
     // worden geaccepteerd. De stop moet eerst handmatig aangepast worden.
-    final unsafe = <int>{};
+    final unsafe = <int>{...duplicates};
     for (final issue in issues) {
       if (!issue.contains('meerdere postcodes')) continue;
       final number = int.tryParse(RegExp(r'Stop (\d+)').firstMatch(issue)?.group(1) ?? '');
       if (number != null) unsafe.add(number);
     }
     final checkedStops = report.stops.map((stop) {
+      if (!valid.containsKey(stop.number)) {
+        return stop.copyWith(check: AddressCheck.warning,
+          checkMessage: 'OCR: stopnummer afgeleid. Vergelijk met papier.');
+      }
       if (!unsafe.contains(stop.number)) return stop;
-      return stop.copyWith(checkMessage: 'OCR: meerdere adressen op dezelfde regel; eerst corrigeren.');
+      return stop.copyWith(check: AddressCheck.warning, checkMessage: 'OCR: meerdere adressen op dezelfde regel; eerst corrigeren.');
     }).toList();
     return ParseReport(checkedStops,
         {...report.warnings, ...issues}.toList(), lines.join('\n'));

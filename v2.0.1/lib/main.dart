@@ -9,6 +9,7 @@ import 'services/address_validator.dart';
 import 'services/maps_service.dart';
 import 'services/multi_page_route.dart';
 import 'services/photo_ocr.dart';
+import 'services/scan_cache.dart';
 import 'services/route_recognizer.dart';
 import 'services/route_batch.dart';
 import 'services/route_parser.dart';
@@ -178,7 +179,7 @@ class _RouteHomeState extends State<RouteHome> {
           pages.add(await _recognizer.recognize(photo.path));
         }
       } catch (_) { _notice('Een herstelde foto kon niet worden gelezen.'); }
-      finally { if (mounted) setState(() { _loading = false; _busyMessage = ''; }); }
+      finally { await ScanCache.release(recovered); if (mounted) setState(() { _loading = false; _busyMessage = ''; }); }
     }
     while (mounted) {
       final combined = MultiPageRoute.merge(pages,
@@ -225,8 +226,9 @@ class _RouteHomeState extends State<RouteHome> {
 
       final source = choice == _ScanChoice.camera
           ? ImageSource.camera : ImageSource.gallery;
+      List<XFile> photos = [];
       try {
-        final photos = await _ocr.pickPhotos(source,
+        photos = await _ocr.pickPhotos(source,
             multiple: choice == _ScanChoice.galleryMultiple);
         if (photos.isEmpty) continue;
         if (pages.length + photos.length > 12) {
@@ -251,7 +253,7 @@ class _RouteHomeState extends State<RouteHome> {
       } catch (_) {
         if (mounted) setState(() { _loading = false; _busyMessage = ''; });
         _notice('Scannen mislukt. De al gelezen pagina’s blijven beschikbaar.');
-      }
+      } finally { await ScanCache.release(photos); }
     }
   }
 
@@ -634,6 +636,19 @@ class _RouteHomeState extends State<RouteHome> {
     await _saveProgress(_stops.map((s) => s.copyWith(state: StopState.open)).toList());
   }
 
+  Future<void> _clearPhotos() async {
+    if (_busy || !await _ask('Scanfoto’s verwijderen?',
+        'Wis tijdelijke foto’s en uitsneden van BezorgRoute. De galerij en je route blijven behouden.',
+        confirm: 'Verwijderen') || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      final count = await ScanCache.clear();
+      _notice('$count tijdelijke foto’s verwijderd.');
+    } catch (_) {
+      _notice('Niet alle foto’s konden worden gewist. Wis de appcache via Android.');
+    } finally { if (mounted) setState(() => _loading = false); }
+  }
+
   Future<void> _clearRoute() async {
     if (!await _ask('Route wissen?', 'Verwijder alle lokale stops en voortgang van deze dienst.', confirm: 'Wissen') || !mounted) return;
     setState(() => _loading = true);
@@ -766,12 +781,14 @@ class _RouteHomeState extends State<RouteHome> {
             if (value == 'resume') _resumeFrom();
             if (value == 'reset') _resetProgress();
             if (value == 'add') _addStop();
+            if (value == 'photos') _clearPhotos();
             if (value == 'clear') _clearRoute();
           }, itemBuilder: (ctx) => const [
             PopupMenuItem(value: 'export', child: Text('Routelijst kopiëren')),
             PopupMenuItem(value: 'resume', child: Text('Hervat vanaf stop…')),
             PopupMenuItem(value: 'add', child: Text('Stop handmatig toevoegen')),
             PopupMenuItem(value: 'reset', child: Text('Voortgang resetten')),
+            PopupMenuItem(value: 'photos', child: Text('Tijdelijke foto’s wissen')),
             PopupMenuItem(value: 'clear', child: Text('Route wissen')),
           ]),
         ]),

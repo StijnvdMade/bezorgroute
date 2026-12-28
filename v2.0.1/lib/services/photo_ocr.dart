@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
@@ -9,6 +10,7 @@ import '../models/stop.dart';
 import 'route_parser.dart';
 import 'route_recognizer.dart';
 import 'ocr_table_parser.dart';
+import 'table_geometry.dart';
 
 /// Leest niet één keer alle miniatuur-tekst op het vel: bij een onvolledige
 /// eerste poging wordt de tabel in overlappende stroken apart en vergroot
@@ -108,7 +110,10 @@ class PhotoOcr implements RouteRecognizer {
           previous.house.isNotEmpty && stop.house.isNotEmpty;
       if (bothComplete && (previous.postcode != stop.postcode ||
           previous.house.toLowerCase() != stop.house.toLowerCase() ||
-          previous.street.toLowerCase() != stop.street.toLowerCase())) {
+          previous.street.toLowerCase() != stop.street.toLowerCase() ||
+          previous.suffix.toLowerCase() != stop.suffix.toLowerCase() ||
+          previous.city.toLowerCase() != stop.city.toLowerCase() ||
+          previous.isHub != stop.isHub)) {
         conflicts.add(stop.number);
       }
       if (previous.boxes != null && stop.boxes != null && previous.boxes != stop.boxes) {
@@ -132,6 +137,9 @@ class PhotoOcr implements RouteRecognizer {
     warnings.addAll(base.warnings);
     // Bewaar alleen waarschuwingen die na het samenvoegen nog relevant zijn.
     for (final warning in [...one.warnings, ...two.warnings]) {
+      if (warning.contains('staat meerdere keren') || warning.contains('buiten de tabel')) {
+        warnings.add(warning);
+      }
       if (warning.contains('stopnummer afgeleid uit de rijpositie')) {
         final number = int.tryParse(RegExp(r'Stop (\d+)').firstMatch(warning)?.group(1) ?? '');
         if (number != null && selected.containsKey(number)) warnings.add(warning);
@@ -142,15 +150,6 @@ class PhotoOcr implements RouteRecognizer {
     }
     for (final s in all) {
       if (s.checkMessage.startsWith('OCR:')) warnings.add('Stop ${s.number}: ${s.checkMessage}');
-    }
-    if (all.isNotEmpty) {
-      final hubNumbers = all.where((s) => s.isHub).map((s) => s.number).toList();
-      final deliveryNumbers = all.where((s) => !s.isHub).map((s) => s.number).toList();
-      final expected = hubNumbers.isNotEmpty ? hubNumbers.reduce(math.min) - 1 :
-          (deliveryNumbers.isEmpty ? 0 : deliveryNumbers.reduce(math.max));
-      final present = all.where((s) => !s.isHub).map((s) => s.number).toSet();
-      final absent = [for (var n = 1; n <= expected; n++) if (!present.contains(n)) n];
-      if (absent.isNotEmpty) warnings.add('ONVOLLEDIGE LIJST: stopnummers ontbreken: ${absent.join(', ')}.');
     }
     return ParseReport(all, warnings.toList(), reportLines);
   }
@@ -183,6 +182,30 @@ class PhotoOcr implements RouteRecognizer {
     return math.Rectangle<int>(left, top, right - left, height - top);
   }
 
+  static Future<img.Image?> _decode(String path) => Isolate.run(() {
+    final image = img.decodeImage(File(path).readAsBytesSync());
+    return image == null ? null : img.bakeOrientation(image);
+  });
+
+  static Baseline _baseline(TextLine line) {
+    final a = line.cornerPoints.first;
+    final b = line.cornerPoints[1];
+    return (y: line.boundingBox.center.dy, slope: (b.y-a.y)/(b.x-a.x));
+  }
+
+  /// A retry must independently read the expected number, valid time and
+  /// exactly one address. Never prepend a guessed number to an adjacent row.
+  static String? readSingleRow(List<OcrCell> cells, int expected) {
+    final sorted = [...cells]..sort((a,b) => a.x.compareTo(b.x));
+    final line = sorted.map((c) => c.text.trim()).join(' ');
+    if (RegExp(r'\b[1-9]\d{3}\s*[A-Z]{2}\b', caseSensitive: false)
+        .allMatches(line).length != 1) return null;
+    final row = RouteParser.parse(line).stops.singleOrNull;
+    if (row == null || row.number != expected || !row.hasBasicAddress ||
+        row.time.isEmpty || int.parse(row.time.split(':').first) > 23) return null;
+    return line;
+  }
+
   @override
   Future<ParseReport> recognize(String filePath) async {
     final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
@@ -190,7 +213,15 @@ class PhotoOcr implements RouteRecognizer {
     try {
       final first = await recognizer.processImage(InputImage.fromFilePath(filePath));
       final initialCells = _cells(first);
-      final initial = OcrTableParser.parse(initialCells, fallbackText: first.text);
+      final geometry = TableGeometry.fit([
+        for (final block in first.blocks)
+          for (final line in block.lines)
+            if (line.cornerPoints.length >= 2 && line.boundingBox.width > 4 * line.boundingBox.height)
+              _baseline(line),
+      ], initialCells.fold<double>(0, (v, c) => math.max(v,c.right)));
+      final bands = <int, RowBand>{};
+      final initial = OcrTableParser.parse(geometry.flatten(initialCells),
+        onRow: (band) => bands[band.number] = band, fallbackText: first.text);
       // Een aaneengesloten reeks stopnummers is niet voldoende bewijs dat
       // alle woorden goed gelezen zijn. We doen daarom ook een tweede,
       // vergrote scan om bijvoorbeeld huisnummers of dooscijfers te toetsen.
@@ -199,24 +230,23 @@ class PhotoOcr implements RouteRecognizer {
       // foto's behouden de eerste, duidelijke OCR-uitslag als fallback.
       img.Image? decoded;
       try {
-        decoded = img.decodeImage(await File(filePath).readAsBytes());
+        decoded = await _decode(filePath);
       } catch (_) {
         return ParseReport(initial.stops,
           ['Geavanceerde scan niet beschikbaar voor dit fotoformaat.', ...initial.warnings],
           initial.rawText);
       }
       if (decoded == null) return initial;
-      final photo = img.bakeOrientation(decoded);
+      final photo = decoded;
       final region = _tableArea(initialCells, photo.width, photo.height);
-      // V1.4: herken meerdere kleine stukken. Een klein gedrukt adres is op
+      // Herken meerdere kleine stukken. Een klein gedrukt adres is op
       // een foto van 55 regels soms maar 10-15 pixels hoog. We bewaren de
       // exacte originele woordcoordinaten zodat kolommen niet door elkaar
-      // worden gehaald. Twee onafhankelijke beeldvarianten maken slechte
+      // worden gehaald. Rijherkenning maakt slechte
       // contrasten zichtbaar zonder blind OCR-tekst samen te plakken.
       const count = 8;
       workDir = await Directory.systemTemp.createTemp('bezorgroute_ocr_');
-      final variants = <ParseReport>[];
-      for (var variant = 0; variant < 2; variant++) {
+      try {
         final tokens = <OcrCell>[];
         for (var i = 0; i < count; i++) {
           final coreStart = region.top + region.height * i / count;
@@ -228,17 +258,11 @@ class PhotoOcr implements RouteRecognizer {
           final crop = img.copyCrop(photo, x: region.left, y: y0,
               width: region.width, height: y1 - y0);
           final scale = math.max(1.0, math.min(3.2, 2700 / crop.width));
-          var processed = scale > 1
+          final processed = scale > 1
               ? img.copyResize(crop, width: (crop.width * scale).round(),
                   interpolation: img.Interpolation.linear)
               : crop;
-          if (variant == 1) {
-            // Grijs + matig contrast: vermindert het effect van de grijze
-            // afwisselende rijen en schaduw, maar behoudt dunne lettervormen.
-            processed = img.grayscale(processed);
-            processed = img.adjustColor(processed, contrast: 1.20, gamma: 0.93);
-          }
-          final path = '${workDir.path}/strook_${variant}_$i.jpg';
+          final path = '${workDir.path}/strook.jpg';
           await File(path).writeAsBytes(img.encodeJpg(processed, quality: 97));
           final found = await recognizer.processImage(InputImage.fromFilePath(path));
           tokens.addAll(_cells(found,
@@ -253,22 +277,43 @@ class PhotoOcr implements RouteRecognizer {
         tokens.addAll(initialCells.where((c) =>
             ['STOP', 'TIME', 'ADDRESS', 'BOXES'].contains(
                 c.text.toUpperCase().replaceAll(RegExp(r'[^A-Z]'), ''))));
-        variants.add(OcrTableParser.parse(tokens));
+        final second = OcrTableParser.parse(geometry.flatten(tokens),
+          onRow: (band) => bands.putIfAbsent(band.number, () => band));
+        var combined = _combine(initial, second);
+        final weak = combined.uncertainNumbers;
+        final present = combined.stops.map((s) => s.number).toSet();
+        final retries = <String>[];
+        for (final band in bands.values) {
+          if (present.contains(band.number) && !weak.contains(band.number)) continue;
+          final crop = geometry.crop(photo, band);
+          if (crop == null) continue;
+          final path = '${workDir.path}/rij.jpg';
+          await File(path).writeAsBytes(img.encodeJpg(crop, quality: 97));
+          final result = await recognizer.processImage(InputImage.fromFilePath(path));
+          final line = readSingleRow(_cells(result), band.number);
+          if (line != null) retries.add(line);
+        }
+        if (retries.isNotEmpty) {
+          combined = _combine(combined, RouteParser.parse(retries.join('\n')));
+        }
+        // An inferred number can never be silently promoted by a second scan.
+        final inferred = <int>{
+          for (final s in [...initial.stops, ...second.stops])
+            if (s.checkMessage.contains('stopnummer afgeleid')) s.number,
+        };
+        return ParseReport([for (final s in combined.stops)
+          if (inferred.contains(s.number) && !s.checkMessage.startsWith('OCR:'))
+            s.copyWith(check: AddressCheck.warning, checkMessage: 'OCR: stopnummer afgeleid. Vergelijk met papier.')
+          else s], combined.warnings, combined.rawText);
+      } catch (_) {
+        return ParseReport(initial.stops, ['Extra scan mislukt. Controleer de eerste lezing.',
+          ...initial.warnings], initial.rawText);
       }
-      // De onafhankelijke scans worden per stopnummer beoordeeld.
-      // Afwijkende volledige adressen worden uitdrukkelijk gemarkeerd:
-      // nooit stilzwijgend een gok naar Google Maps doorsturen.
-      final combined = _combine(_combine(initial, variants[0]), variants[1]);
-      final added = combined.deliveryCount - initial.deliveryCount;
-      return ParseReport(combined.stops, [
-        if (added > 0) 'Nauwkeurige OCR heeft $added aanvullende stop(s) herkend.',
-        'Tip: maak bij 45+ regels twee scherpe foto’s per vel (boven- en onderhelft met overlap).',
-        ...combined.warnings,
-      ], combined.rawText);
     } finally {
-      await recognizer.close();
+      try { await recognizer.close(); } finally {
       if (workDir != null) {
         try { await workDir.delete(recursive: true); } catch (_) { /* best-effort */ }
+      }
       }
     }
   }
