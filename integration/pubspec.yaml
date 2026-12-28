@@ -1,0 +1,13 @@
+name: bezorgroute_integration
+publish_to: none
+environment:
+  sdk: '>=3.9.0 <4.0.0'
+dev_dependencies:
+  bezorgroute:
+    path: ../v2.0.1
+  flutter_test:
+    sdk: flutter
+  sqflite_common_ffi: 2.3.6
+  sqlite3: ^2.7.4
+flutter:
+  uses-material-design: true

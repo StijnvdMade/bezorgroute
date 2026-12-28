@@ -15,14 +15,23 @@ enum MapsProvider {
 class MapsService {
   static const _channel = MethodChannel('bezorgroute/maps');
 
-  static Uri makeUrl(List<DeliveryStop> stops, {
+  static Uri makeUrl(
+    List<DeliveryStop> stops, {
     MapsProvider provider = MapsProvider.google,
     bool useCoordinates = true,
   }) {
     if (stops.isEmpty || stops.length > provider.maxStops) {
-      throw ArgumentError('Gebruik 1 t/m ${provider.maxStops} stops voor ${provider.label}.');
+      throw ArgumentError(
+        'Gebruik 1 t/m ${provider.maxStops} stops voor ${provider.label}.',
+      );
     }
-    String point(DeliveryStop s) => useCoordinates ? s.mapsDestination : s.fullAddress;
+    String point(DeliveryStop s) =>
+        useCoordinates ? s.mapsDestination : s.fullAddress;
+    if (stops.any((s) => point(s).contains('|') || point(s).trim().isEmpty)) {
+      throw ArgumentError(
+        'Ongeldige bestemming. Controleer verticale strepen in het adres.',
+      );
+    }
     final waypoints = stops.take(stops.length - 1).map(point).toList();
     if (provider == MapsProvider.apple) {
       // Repeated waypoint keys, not a single pipe-separated value.
@@ -33,37 +42,57 @@ class MapsService {
       });
     }
     final uri = Uri.https('www.google.com', '/maps/dir/', {
-      'api': '1', 'travelmode': 'driving', 'dir_action': 'navigate',
+      'api': '1',
+      'travelmode': 'driving',
+      'dir_action': 'navigate',
       'destination': point(stops.last),
       if (waypoints.isNotEmpty) 'waypoints': waypoints.join('|'),
     });
     if (uri.toString().length > 2048) {
-      throw ArgumentError('Google Maps-link is te lang. Kies een kleinere groep.');
+      throw ArgumentError(
+        'Google Maps-link is te lang. Kies een kleinere groep.',
+      );
     }
     return uri;
   }
 
   /// Never silently fall back to a browser for a multistop route.
-  static Future<void> open(List<DeliveryStop> stops, {
+  static Future<void> open(
+    List<DeliveryStop> stops, {
     MapsProvider provider = MapsProvider.google,
     bool useCoordinates = true,
   }) async {
-    final uri = makeUrl(stops, provider: provider, useCoordinates: useCoordinates);
+    final uri = makeUrl(
+      stops,
+      provider: provider,
+      useCoordinates: useCoordinates,
+    );
     if (Platform.isAndroid && provider == MapsProvider.google) {
       try {
-        final ok = await _channel.invokeMethod<bool>('open', {'url': uri.toString()});
+        final ok = await _channel.invokeMethod<bool>('open', {
+          'url': uri.toString(),
+        });
         if (ok == true) return;
       } on MissingPluginException {
         // Setup must install the Android override for guaranteed app launch.
       } on PlatformException {
         // Do not open the browser: it may silently truncate waypoints.
       }
-      throw StateError('Google Maps-app niet beschikbaar. Installeer of activeer Google Maps.');
+      throw StateError(
+        'Google Maps-app niet beschikbaar. Installeer of activeer Google Maps.',
+      );
     }
     if (Platform.isAndroid && provider == MapsProvider.apple) {
-      throw StateError('Apple Maps-navigatie vereist een iPhone. Je kunt de link wel kopiëren.');
+      throw StateError(
+        'Apple Maps-navigatie vereist een iPhone. Je kunt de link wel kopiëren.',
+      );
     }
-    final opened = await launchUrl(uri, mode: LaunchMode.externalNonBrowserApplication);
-    if (!opened) throw StateError('${provider.label} kon niet als app worden geopend.');
+    final opened = await launchUrl(
+      uri,
+      mode: LaunchMode.externalNonBrowserApplication,
+    );
+    if (!opened) {
+      throw StateError('${provider.label} kon niet als app worden geopend.');
+    }
   }
 }

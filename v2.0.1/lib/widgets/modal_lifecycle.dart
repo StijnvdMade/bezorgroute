@@ -40,11 +40,12 @@ Future<T?> showSettledBottomSheet<T>({
   return result;
 }
 
-typedef ModalFormBuilder<T> = Widget Function(
-  BuildContext context,
-  List<TextEditingController> controllers,
-  Future<void> Function(T? result) close,
-);
+typedef ModalFormBuilder<T> =
+    Widget Function(
+      BuildContext context,
+      List<TextEditingController> controllers,
+      Future<void> Function(T? result) close,
+    );
 
 /// Own text controllers for exactly as long as their fields exist, even if
 /// the user dismisses the modal by tapping outside or pressing Back.
@@ -89,8 +90,11 @@ class _ModalFormState<T> extends State<ModalForm<T>> {
     await WidgetsBinding.instance.endOfFrame;
     // Wait for the keyboard inset to disappear, but never block saving
     // indefinitely on an OEM keyboard, floating keyboard or lost metrics.
-    for (var i = 0; i < 38 && mounted && route.isCurrent &&
-        view.viewInsets.bottom > 0; i++) {
+    for (
+      var i = 0;
+      i < 38 && mounted && route.isCurrent && view.viewInsets.bottom > 0;
+      i++
+    ) {
       await Future<void>.delayed(const Duration(milliseconds: 16));
     }
     if (!mounted) return;

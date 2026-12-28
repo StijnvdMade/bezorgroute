@@ -6,24 +6,35 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const original = DeliveryStop(
-    number: 45, street: 'Teststraat', house: '13', postcode: '1234AB',
-    city: 'Testplaats', boxes: 2, check: AddressCheck.verified,
-    latitude: 52.0, longitude: 4.0, state: StopState.delivered,
+    number: 45,
+    street: 'Teststraat',
+    house: '13',
+    postcode: '1234AB',
+    city: 'Testplaats',
+    boxes: 2,
+    check: AddressCheck.verified,
+    latitude: 52.0,
+    longitude: 4.0,
+    state: StopState.delivered,
   );
 
   testWidgets('Correct invalid box count in dark mode', (tester) async {
     DeliveryStop? saved;
-    await tester.pumpWidget(MaterialApp(
-      theme: routeTheme(Brightness.dark),
-      home: Scaffold(body: Builder(
-        builder: (context) => TextButton(
-          onPressed: () async {
-            saved = await editStopDialog(context, original);
-          },
-          child: const Text('Open'),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: routeTheme(Brightness.dark),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                saved = await editStopDialog(context, original);
+              },
+              child: const Text('Open'),
+            ),
+          ),
         ),
-      )),
-    ));
+      ),
+    );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     final boxes = find.widgetWithText(TextField, 'Dozen');
@@ -42,8 +53,9 @@ void main() {
   });
 
   for (final save in [true, false]) {
-    testWidgets('Edit focused addition and ${save ? 'save' : 'cancel'}',
-        (tester) async {
+    testWidgets('Edit focused addition and ${save ? 'save' : 'cancel'}', (
+      tester,
+    ) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(400, 900);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -52,15 +64,21 @@ void main() {
 
       DeliveryStop? result;
       var returned = false;
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
-        builder: (context) => TextButton(
-          onPressed: () async {
-            result = await editStopDialog(context, original);
-            returned = true;
-          },
-          child: const Text('Open editor'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async {
+                  result = await editStopDialog(context, original);
+                  returned = true;
+                },
+                child: const Text('Open editor'),
+              ),
+            ),
+          ),
         ),
-      ))));
+      );
       await tester.tap(find.text('Open editor'));
       await tester.pumpAndSettle();
       final addition = find.widgetWithText(TextField, 'Toevoeging');
@@ -114,12 +132,19 @@ void main() {
 
   testWidgets('Focused editor dismissed with Android back', (tester) async {
     DeliveryStop? result = original;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
-      builder: (context) => TextButton(
-        onPressed: () async => result = await editStopDialog(context, original),
-        child: const Text('Open editor'),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async =>
+                  result = await editStopDialog(context, original),
+              child: const Text('Open editor'),
+            ),
+          ),
+        ),
       ),
-    ))));
+    );
     await tester.tap(find.text('Open editor'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Andere straat');

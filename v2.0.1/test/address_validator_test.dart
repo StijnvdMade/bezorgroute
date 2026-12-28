@@ -6,34 +6,58 @@ import 'package:http/testing.dart';
 import 'package:bezorgroute/models/stop.dart';
 import 'package:bezorgroute/services/address_validator.dart';
 
-Map<String, Object?> address(String street, String postcode, int house,
-    {String suffix = '', String city = 'Amsterdam'}) => {
-      'type': 'adres',
-      'postcode': postcode,
-      'huisnummer': house,
-      'straatnaam': street,
-      'woonplaatsnaam': city,
-      'huisletter': '',
-      'huisnummertoevoeging': suffix,
-      'centroide_ll': 'POINT(4.88 52.37)',
-    };
+Map<String, Object?> address(
+  String street,
+  String postcode,
+  int house, {
+  String suffix = '',
+  String city = 'Amsterdam',
+}) => {
+  'type': 'adres',
+  'postcode': postcode,
+  'huisnummer': house,
+  'straatnaam': street,
+  'woonplaatsnaam': city,
+  'huisletter': '',
+  'huisnummertoevoeging': suffix,
+  'centroide_ll': 'POINT(4.88 52.37)',
+};
 
 AddressValidator validator(List<Map<String, Object?>> docs) => AddressValidator(
-    client: MockClient((request) async {
-      expect(request.url.path, contains('/locatieserver/search/v3_1/free'));
-      expect(request.url.queryParameters['fq'], 'type:adres');
-      return http.Response(jsonEncode({'response': {'docs': docs}}), 200);
-    }));
+  client: MockClient((request) async {
+    expect(request.url.path, contains('/locatieserver/search/v3_1/free'));
+    expect(request.url.queryParameters['fq'], 'type:adres');
+    return http.Response(
+      jsonEncode({
+        'response': {'docs': docs},
+      }),
+      200,
+    );
+  }),
+);
 
-DeliveryStop stop(String street, String house, String postcode,
-    {String addition = '', String note = ''}) => DeliveryStop(
-      number: 1, street: street, house: house, postcode: postcode,
-      city: 'Amsterdam', addition: addition, note: note, boxes: 1);
+DeliveryStop stop(
+  String street,
+  String house,
+  String postcode, {
+  String addition = '',
+  String note = '',
+}) => DeliveryStop(
+  number: 1,
+  street: street,
+  house: house,
+  postcode: postcode,
+  city: 'Amsterdam',
+  addition: addition,
+  note: note,
+  boxes: 1,
+);
 
 void main() {
   test('basishuisnummer zonder toevoeging wordt exact bevestigd', () async {
-    final result = await validator([address('Hoofdweg', '1055AB', 690)])
-        .check(stop('Hoofdweg', '690', '1055AB'));
+    final result = await validator([
+      address('Hoofdweg', '1055AB', 690),
+    ]).check(stop('Hoofdweg', '690', '1055AB'));
     expect(result.check, AddressCheck.verified);
     expect(result.hasCoordinates, true);
   });
@@ -73,25 +97,36 @@ void main() {
     expect(result.hasCoordinates, false);
   });
 
-  test('foutieve straat bij bestaande postcode krijgt specifieke melding', () async {
-    final result = await validator([
-      address('Echte Straat', '1053AR', 46),
-    ]).check(stop('Onjuiste Straat', '46', '1053AR'));
-    expect(result.check, AddressCheck.mismatch);
-    expect(result.checkMessage, contains('straat/plaats'));
-  });
+  test(
+    'foutieve straat bij bestaande postcode krijgt specifieke melding',
+    () async {
+      final result = await validator([
+        address('Echte Straat', '1053AR', 46),
+      ]).check(stop('Onjuiste Straat', '46', '1053AR'));
+      expect(result.check, AddressCheck.mismatch);
+      expect(result.checkMessage, contains('straat/plaats'));
+    },
+  );
   test('Een netwerkfout betekent offline en verwijdert oude GPS', () async {
-    final service = AddressValidator(client: MockClient((_) async => throw http.ClientException('offline')));
-    final result = await service.check(stop('Testweg', '2', '1234ZZ').copyWith(
-      check: AddressCheck.verified, latitude: 52, longitude: 5));
+    final service = AddressValidator(
+      client: MockClient((_) async => throw http.ClientException('offline')),
+    );
+    final result = await service.check(
+      stop(
+        'Testweg',
+        '2',
+        '1234ZZ',
+      ).copyWith(check: AddressCheck.verified, latitude: 52, longitude: 5),
+    );
     expect(result.check, AddressCheck.offline);
     expect(result.hasCoordinates, isFalse);
     expect(result.street, 'Testweg');
   });
 
   test('Gecombineerde etage wordt ook herkend', () async {
-    final result = await validator([address('Testweg', '1234ZZ', 32, suffix: '3')])
-        .check(stop('Testweg', '32', '1234ZZ', addition: '-3hg'));
+    final result = await validator([
+      address('Testweg', '1234ZZ', 32, suffix: '3'),
+    ]).check(stop('Testweg', '32', '1234ZZ', addition: '-3hg'));
     expect(result.check, AddressCheck.verified);
     expect(result.displayAddress, contains('32-3hg'));
   });

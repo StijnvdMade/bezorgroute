@@ -26,7 +26,8 @@ void main() {
   test('dezelfde stop op meerdere paginas wordt niet dubbel geteld', () {
     final repeat = RouteParser.parse(
       '3 14:33 Peppengouw 32, 1351NC, Almere 1\n'
-      '4 14:41 Groenhof 68, 1352AE, Almere 1');
+      '4 14:41 Groenhof 68, 1352AE, Almere 1',
+    );
     final merged = MultiPageRoute.merge([firstPage, repeat]);
     expect(merged.report.deliveryCount, 4);
     expect(merged.repeatedStops, contains(3));
@@ -34,8 +35,7 @@ void main() {
   });
 
   test('ander adres op hetzelfde stopnummer is een blokkerend conflict', () {
-    final wrong = RouteParser.parse(
-      '3 14:33 Anderstraat 32, 1351NC, Almere 1');
+    final wrong = RouteParser.parse('3 14:33 Anderstraat 32, 1351NC, Almere 1');
     final merged = MultiPageRoute.merge([firstPage, wrong]);
     expect(merged.hasConflicts, true);
     expect(merged.conflictingStops, [3]);
@@ -43,8 +43,7 @@ void main() {
   });
 
   test('andere aantallen dozen op dezelfde stop zijn een conflict', () {
-    final wrong = RouteParser.parse(
-      '3 14:33 Peppengouw 32, 1351NC, Almere 2');
+    final wrong = RouteParser.parse('3 14:33 Peppengouw 32, 1351NC, Almere 2');
     final merged = MultiPageRoute.merge([firstPage, wrong]);
     expect(merged.hasConflicts, true);
     expect(merged.conflictingStops, [3]);
@@ -52,8 +51,12 @@ void main() {
 
   test('bestaande afleverstatus blijft behouden bij toevoegen achterkant', () {
     final existing = [
-      firstPage.stops.first.copyWith(state: StopState.delivered,
-          check: AddressCheck.verified, latitude: 52.3, longitude: 5.2),
+      firstPage.stops.first.copyWith(
+        state: StopState.delivered,
+        check: AddressCheck.verified,
+        latitude: 52.3,
+        longitude: 5.2,
+      ),
       ...firstPage.stops.skip(1),
     ];
     final merged = MultiPageRoute.merge([secondPage], existing: existing);
@@ -68,7 +71,8 @@ void main() {
 
   test('ontbrekende stop in overgang wordt zichtbaar', () {
     final missingPage = RouteParser.parse(
-      '5 14:49 Buitenhof 38, 1354GK, Almere 1');
+      '5 14:49 Buitenhof 38, 1354GK, Almere 1',
+    );
     final merged = MultiPageRoute.merge([firstPage, missingPage]);
     expect(merged.report.deliveryCount, 4);
     expect(merged.report.warnings.join(' '), contains('Stop 4 ontbreekt'));

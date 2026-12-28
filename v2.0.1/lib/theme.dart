@@ -18,7 +18,14 @@ ThemeData routeTheme(Brightness brightness) {
         side: BorderSide(color: colors.outlineVariant),
       ),
     ),
-    inputDecorationTheme: const InputDecorationTheme(
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(64, 50),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+      ),
+    ),
+    inputDecorationTheme: const InputDecorationThemeData(
       filled: true,
       border: OutlineInputBorder(),
     ),
