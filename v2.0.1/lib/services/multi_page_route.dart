@@ -22,9 +22,10 @@ class MultiPageMergeResult {
 class MultiPageRoute {
   static String stopAsLine(DeliveryStop stop) {
     if (stop.isHub) {
-      return '${stop.number} ${stop.time} ${stop.street}'.trim();
+      final name = stop.fullAddress;
+      return '${stop.number} ${stop.time} HUB: $name'.trim();
     }
-    final housePart = '${stop.house}${stop.addition}';
+    final housePart = stop.housePart;
     final address = [
       '${stop.street} $housePart'.trim(),
       if (stop.note.isNotEmpty) stop.note,
@@ -38,7 +39,7 @@ class MultiPageRoute {
   static String _identity(DeliveryStop stop) {
     String norm(String v) => v.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
     return [
-      norm(stop.street), norm(stop.house), norm(stop.addition),
+      norm(stop.street), norm(stop.house), norm(stop.suffix),
       norm(stop.postcode), norm(stop.city), norm(stop.note), stop.isHub.toString(),
     ].join('|');
   }
@@ -64,6 +65,11 @@ class MultiPageRoute {
       final pageNumber = pageIndex + 1;
       if (page.stops.isEmpty) {
         pageWarnings.add('Pagina $pageNumber: geen stops herkend. Scan opnieuw.');
+      }
+      if (page.duplicates) {
+        for (final m in RegExp(r'Stop (\d+) staat meerdere keren').allMatches(page.warnings.join(' '))) {
+          conflict.add(int.parse(m[1]!));
+        }
       }
       for (final warning in page.warnings) {
         // Bij een vervolgpagina zijn de nummers vóór de eerste rij op die
@@ -109,9 +115,7 @@ class MultiPageRoute {
 
     // RouteParser bouwt nieuwe stopobjecten. Herstel bestaande bezorgstatus,
     // PDOK-verificatie en eerder lokaal opgeslagen coördinaten.
-    final safeStops = combined.stops.map((parsed) {
-      return selected[parsed.number] ?? parsed;
-    }).toList();
+    final safeStops = all;
     final warnings = <String>{
       ...combined.warnings,
       ...pageWarnings,

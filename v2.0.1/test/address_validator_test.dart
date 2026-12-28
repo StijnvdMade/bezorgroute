@@ -44,7 +44,7 @@ void main() {
       address('Agatha Dekenstraat', '1053AR', 46, suffix: '2'),
       address('Agatha Dekenstraat', '1053AR', 46, suffix: 'H'),
     ]).check(stop('Agatha Dekenstraat', '46', '1053AR'));
-    expect(result.check, AddressCheck.warning);
+    expect(result.check, AddressCheck.ambiguous);
     expect(result.checkMessage, contains('huisnummertoevoeging'));
     expect(result.hasCoordinates, false);
   });
@@ -69,7 +69,7 @@ void main() {
     final result = await validator([
       address('Bellamyplein', '1053AT', 32, suffix: '2'),
     ]).check(stop('Bellamyplein', '32', '1053AT', note: '-3'));
-    expect(result.check, AddressCheck.warning);
+    expect(result.check, AddressCheck.baseOnly);
     expect(result.hasCoordinates, false);
   });
 
@@ -77,7 +77,22 @@ void main() {
     final result = await validator([
       address('Echte Straat', '1053AR', 46),
     ]).check(stop('Onjuiste Straat', '46', '1053AR'));
-    expect(result.check, AddressCheck.warning);
+    expect(result.check, AddressCheck.mismatch);
     expect(result.checkMessage, contains('straat/plaats'));
+  });
+  test('Een netwerkfout betekent offline en verwijdert oude GPS', () async {
+    final service = AddressValidator(client: MockClient((_) async => throw http.ClientException('offline')));
+    final result = await service.check(stop('Testweg', '2', '1234ZZ').copyWith(
+      check: AddressCheck.verified, latitude: 52, longitude: 5));
+    expect(result.check, AddressCheck.offline);
+    expect(result.hasCoordinates, isFalse);
+    expect(result.street, 'Testweg');
+  });
+
+  test('Gecombineerde etage wordt ook herkend', () async {
+    final result = await validator([address('Testweg', '1234ZZ', 32, suffix: '3')])
+        .check(stop('Testweg', '32', '1234ZZ', addition: '-3hg'));
+    expect(result.check, AddressCheck.verified);
+    expect(result.displayAddress, contains('32-3hg'));
   });
 }

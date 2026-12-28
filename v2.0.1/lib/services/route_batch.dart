@@ -15,3 +15,23 @@ class RouteBatch {
     return (current.isEmpty ? openStops(stops) : current).take(limit).toList();
   }
 }
+
+/// Only explicitly opened deliveries can be completed in bulk.
+class RouteProgress {
+  static List<DeliveryStop> complete(List<DeliveryStop> stops, List<int> launched) {
+    final active = RouteBatch.active(stops, launched).map((s) => s.number).toSet();
+    return [for (final s in stops)
+      if (active.contains(s.number)) s.copyWith(state: StopState.delivered) else s];
+  }
+
+  static List<DeliveryStop> resume(List<DeliveryStop> stops, int number) {
+    if (!stops.any((s) => !s.isHub && s.number == number)) {
+      throw ArgumentError.value(number);
+    }
+    return [for (final s in stops)
+      if (s.isHub || s.number > number) s
+      else if (s.number == number) s.copyWith(state: StopState.open)
+      else if (s.state == StopState.skipped) s
+      else s.copyWith(state: StopState.delivered)];
+  }
+}

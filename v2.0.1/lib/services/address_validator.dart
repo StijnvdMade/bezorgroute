@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models/stop.dart';
+import '../models/address_parts.dart';
 
 /// BAG/PDOK validation. A postcode+house match is NOT necessarily a unique
 /// delivery address: Dutch flat numbers and house-letter suffixes matter.
@@ -19,23 +20,7 @@ class AddressValidator {
   static double? _asDouble(dynamic x) =>
       x is num ? x.toDouble() : double.tryParse('$x');
 
-  /// The existing route parser stores 'HS', '-3' and '3 hoog' in [note]
-  /// instead of [addition]. Only clearly recognizable delivery-floor notes
-  /// are interpreted as an address suffix; unrelated notes are untouched.
-  static String? _requestedSuffix(DeliveryStop stop) {
-    if (stop.addition.trim().isNotEmpty) return _normalize(stop.addition);
-    final note = stop.note.trim().toLowerCase();
-    if (note.isEmpty) return null;
-    if (const {'hs', 'huis', 'bg', 'begane grond'}.contains(note)) return 'h';
-    final floor = RegExp(r'^-?\s*(\d{1,2})\s*(?:hoog|e|de|ste)?$')
-        .firstMatch(note);
-    if (floor != null) return floor.group(1);
-    // One-letter house suffix written after a space.
-    if (RegExp(r'^[a-z]$').hasMatch(note)) return note;
-    return null;
-  }
-
-  static String _pdokSuffix(Map<String, dynamic> doc) => _normalize(
+  static String _pdokSuffix(Map<String, dynamic> doc) => AddressParts.suffixKey(
       '${doc['huisletter'] ?? ''}${doc['huisnummertoevoeging'] ?? ''}');
 
   static String _readableSuffix(Map<String, dynamic> doc) {
@@ -43,15 +28,15 @@ class AddressValidator {
     return value.isEmpty ? '(zonder)' : value.toUpperCase();
   }
 
-  static DeliveryStop _warn(DeliveryStop stop, String message) =>
-      stop.copyWith(check: AddressCheck.warning, checkMessage: message,
+  static DeliveryStop _warn(DeliveryStop stop, String message, [AddressCheck reason = AddressCheck.mismatch]) =>
+      stop.copyWith(check: reason, checkMessage: message,
           clearCoordinates: true);
 
   Future<DeliveryStop> check(DeliveryStop stop) async {
-    if (stop.isHub) return _warn(stop, 'Hub: bestemming handmatig controleren.');
+    if (stop.isHub) return _warn(stop, 'Hub: bestemming handmatig controleren.', AddressCheck.warning);
     if (!RegExp(r'^[1-9][0-9]{3}[A-Z]{2}$')
             .hasMatch(stop.postcode.toUpperCase()) ||
-        int.tryParse(stop.house) == null ||
+        !RegExp(r'^[1-9]\d{0,4}$').hasMatch(stop.house) ||
         stop.street.trim().isEmpty || stop.city.trim().isEmpty) {
       return _warn(stop, 'Postcode, straat, huisnummer of woonplaats ontbreekt.');
     }
@@ -78,9 +63,12 @@ class AddressValidator {
 
       final json = jsonDecode(utf8.decode(response.bodyBytes))
           as Map<String, dynamic>;
-      final docs = ((json['response'] as Map<String, dynamic>?)?['docs']
-              as List<dynamic>?) ??
-          const [];
+      final result = json['response'] as Map<String, dynamic>;
+      final docs = result['docs'] as List<dynamic>;
+      if ((result['numFound'] as int? ?? docs.length) > docs.length) {
+        return _warn(stop, 'Te veel mogelijke matches. Controleer het adres.',
+            AddressCheck.ambiguous);
+      }
       final addresses = docs.whereType<Map<String, dynamic>>()
           .where((d) => '${d['type'] ?? ''}'.toLowerCase() == 'adres').toList();
       if (addresses.isEmpty) {
@@ -118,18 +106,19 @@ class AddressValidator {
       for (final d in streetCity) {
         variants.putIfAbsent(_pdokSuffix(d), () => d);
       }
-      final suffix = _requestedSuffix(stop);
+      final suffix = AddressParts.suffixKey(stop.suffix.isEmpty
+          ? AddressParts.legacySuffix(stop.note) : stop.suffix);
       Map<String, dynamic>? found;
 
-      if (suffix != null) {
+      if (suffix.isNotEmpty) {
         found = variants[suffix];
         if (found == null) {
           final available = variants.values.map(_readableSuffix).toList()..sort();
           return _warn(stop,
-              'Basisadres bestaat, maar toevoeging "${stop.addition.isNotEmpty ? stop.addition : stop.note}" '
+              'Basisadres bestaat, maar toevoeging "${stop.suffix.isNotEmpty ? stop.suffix : stop.note}" '
               'komt niet exact overeen met PDOK. '
               'Geregistreerde toevoegingen: ${available.take(12).join(', ')}'
-              '${available.length > 12 ? ', …' : ''}.');
+              '${available.length > 12 ? ', …' : ''}.', AddressCheck.baseOnly);
         }
       } else if (variants.length == 1 && variants.containsKey('')) {
         found = variants[''];
@@ -140,7 +129,7 @@ class AddressValidator {
             'huisnummertoevoeging is niet bevestigd. '
             'PDOK vermeldt: ${available.take(12).join(', ')}'
             '${available.length > 12 ? ', …' : ''}. '
-            'Controleer verdieping/toevoeging op het pakket.');
+            'Controleer verdieping/toevoeging op het pakket.', variants.length > 1 ? AddressCheck.ambiguous : AddressCheck.baseOnly);
       }
 
       // Only a uniquely identified address gets a green status / GPS position.
@@ -162,10 +151,10 @@ class AddressValidator {
       return stop.copyWith(check: AddressCheck.verified,
           latitude: lat, longitude: lng,
           checkMessage: 'Exacte BAG/PDOK-adresmatch inclusief toevoeging.');
-    } catch (e) {
+    } catch (_) {
       return stop.copyWith(check: AddressCheck.offline,
           clearCoordinates: true,
-          checkMessage: 'PDOK niet bereikbaar ($e). Probeer opnieuw.');
+          checkMessage: 'PDOK tijdelijk niet bereikbaar of ongeldig antwoord. Probeer opnieuw.');
     }
   }
 }

@@ -1,3 +1,4 @@
+import '../models/address_parts.dart';
 import '../models/stop.dart';
 
 class ParseReport {
@@ -8,6 +9,31 @@ class ParseReport {
   int get deliveryCount => stops.where((s) => !s.isHub).length;
   int get knownBoxes => stops.where((s) => !s.isHub).fold<int>(0, (sum, s) => sum + (s.boxes ?? 0));
   int get unknownBoxes => stops.where((s) => !s.isHub && s.boxes == null).length;
+  List<int> get missingNumbers {
+    final numbers = stops.map((s) => s.number).toSet();
+    return [for (var n = 1; n <= (stops.isEmpty ? 0 : stops.last.number); n++)
+      if (!numbers.contains(n)) n];
+  }
+  Set<int> get repeatedAddresses {
+    final first = <String, int>{};
+    final repeated = <int>{};
+    for (final s in stops.where((s) => !s.isHub && s.hasBasicAddress)) {
+      final key = s.fullAddress.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+      final previous = first[key];
+      if (previous != null) repeated.addAll([previous, s.number]);
+      first[key] = s.number;
+    }
+    return repeated;
+  }
+  bool get duplicates => warnings.any((w) => w.contains('staat meerdere keren'));
+  Set<int> get uncertainNumbers => {
+    ...repeatedAddresses,
+    for (final s in stops)
+      if (!s.isHub && (!s.hasBasicAddress || s.time.isEmpty || s.boxes == null ||
+          s.check == AddressCheck.warning || s.checkMessage.startsWith('OCR:'))) s.number,
+    for (final match in warnings.map(RegExp(r'Stop (\d+):').firstMatch).whereType<RegExpMatch>())
+      int.parse(match[1]!),
+  };
   // Afgeleid van de stopnummers, niet van hoeveel OCR-regels toevallig lukten.
   int? get estimatedStopCount {
     if (stops.isEmpty) return null;
@@ -24,7 +50,7 @@ class RouteParser {
   // Een foutief herkende tijd mag niet tot het wegvallen van een heel adres leiden.
   static final _row = RegExp(r'^\s*(\d{1,3})\s+(?:([012]?\d\s*[:.]\s*[0-5]\d)\s+)?(.+?)\s*$', caseSensitive: false);
   static final _postcode = RegExp(r'\b([1-9]\d{3})\s*([A-Z]{2})\b', caseSensitive: false);
-  static final _house = RegExp(r'^(.+?)\s+(\d{1,5})([A-Za-z]?)\s*(.*)$');
+
 
   /// Keep verification and OCR uncertainty for unchanged rows after editing
   /// another row. Only a genuinely changed row loses its previous status.
@@ -35,7 +61,7 @@ class RouteParser {
       final before = old[s.number];
       if (before == null) return s;
       if (before.street == s.street && before.house == s.house &&
-          before.addition == s.addition && before.postcode == s.postcode &&
+          before.floor == s.floor && before.addition == s.addition && before.postcode == s.postcode &&
           before.city == s.city && before.note == s.note && before.boxes == s.boxes &&
           before.time == s.time && before.isHub == s.isHub) return before;
       return s;
@@ -56,17 +82,29 @@ class RouteParser {
     for (final original in lines) {
       final line = original.trim().replaceAll(RegExp(r'\s{2,}'), ' ');
       final m = _row.firstMatch(line);
-      if (m == null) continue;
+      if (m == null || int.parse(m[1]!) < 1 || int.parse(m[1]!) > 250) {
+        if (line.isNotEmpty && !line.toUpperCase().startsWith('STOP ')) {
+          warnings.add('Regel zonder geldig stopnummer overgeslagen. Controleer de tekst.');
+        }
+        continue;
+      }
       final number = int.parse(m.group(1)!);
-      if (number > 250 || number < 1) continue;
       final time = (m.group(2) ?? '').replaceAll(' ', '').replaceAll('.', ':');
       var text = m.group(3)!.trim();
-      if (text.isEmpty || !RegExp(r'[A-Za-z]{3,}').hasMatch(text)) continue;
+      if (!RegExp(r'[a-zA-Z]').hasMatch(text)) {
+        warnings.add('Stop $number: geen adres leesbaar.');
+        continue;
+      }
       if (!seen.add(number)) {
         warnings.add('Stop $number staat meerdere keren in de herkende tekst.');
         continue;
       }
-      if (time.isEmpty) warnings.add('Stop $number: tijd niet goed herkend.');
+      if (time.isEmpty || int.parse(time.split(':').first) > 23) warnings.add('Stop $number: tijd niet goed herkend.');
+      if (text.startsWith('HUB: ')) {
+        result.add(DeliveryStop(number: number, time: time, street: text.substring(5),
+          house: '', city: '', postcode: '', isHub: true, sourceLine: original));
+        continue;
+      }
       final postcodeHits = _postcode.allMatches(text).toList();
       final pc = postcodeHits.isEmpty ? null : postcodeHits.first;
       final ambiguousPostcode = postcodeHits.length > 1;
@@ -99,7 +137,7 @@ class RouteParser {
         warnings.add('Stop $number: aantal dozen ontbreekt of is onduidelijk.');
       }
       after = after.replaceAll(RegExp(r'[,;]\s*$'), '').trim();
-      final houseMatch = _house.firstMatch(before);
+      final houseMatch = AddressParts.parse(before);
       if (houseMatch == null) {
         result.add(DeliveryStop(
           number: number, street: before, house: '', postcode: '${pc.group(1)}${pc.group(2)!.toUpperCase()}',
@@ -110,9 +148,9 @@ class RouteParser {
         continue;
       }
       final stop = DeliveryStop(
-        number: number, street: houseMatch.group(1)!.trim(),
-        house: houseMatch.group(2)!, addition: houseMatch.group(3)!.trim(),
-        note: houseMatch.group(4)!.replaceAll(RegExp(r'[,;]'), '').trim(),
+        number: number, street: houseMatch.street,
+        house: houseMatch.house, addition: houseMatch.addition, floor: houseMatch.floor,
+        note: houseMatch.note,
         postcode: '${pc.group(1)}${pc.group(2)!.toUpperCase()}',
         city: after, time: time, boxes: boxes, sourceLine: original,
         check: ambiguousPostcode ? AddressCheck.warning : AddressCheck.unchecked,

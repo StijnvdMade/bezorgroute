@@ -4,13 +4,14 @@ import 'modal_lifecycle.dart';
 
 Future<DeliveryStop?> editStopDialog(BuildContext context, DeliveryStop stop) {
   String? boxesError;
+  String? formError;
   var hub = stop.isHub;
   return showSettledDialog<DeliveryStop>(
     context: context,
     builder: (_) => ModalForm<DeliveryStop>(
       initialValues: [
         stop.street, stop.house, stop.addition, stop.postcode, stop.city,
-        stop.note, stop.boxes?.toString() ?? '', stop.time,
+        stop.note, stop.boxes?.toString() ?? '', stop.time, stop.floor,
       ],
       builder: (context, controllers, close) {
         final street = controllers[0];
@@ -21,6 +22,7 @@ Future<DeliveryStop?> editStopDialog(BuildContext context, DeliveryStop stop) {
         final note = controllers[5];
         final boxes = controllers[6];
         final time = controllers[7];
+        final floor = controllers[8];
         return StatefulBuilder(builder: (ctx, redraw) {
           Widget field(TextEditingController controller, String label,
               {TextInputType? keyboard}) => TextField(
@@ -47,6 +49,8 @@ Future<DeliveryStop?> editStopDialog(BuildContext context, DeliveryStop stop) {
                   Expanded(child: field(addition, 'Toevoeging')),
                 ]),
                 const SizedBox(height: 10),
+                field(floor, 'Verdieping (bijv. 3 hoog)'),
+                const SizedBox(height: 10),
                 field(postcode, 'Postcode'),
                 const SizedBox(height: 10),
                 field(city, 'Woonplaats'),
@@ -59,6 +63,9 @@ Future<DeliveryStop?> editStopDialog(BuildContext context, DeliveryStop stop) {
                 ]),
                 const SizedBox(height: 10),
                 field(note, 'Notitie / instructie'),
+                if (stop.sourceLine.isNotEmpty)
+                  ExpansionTile(title: const Text('Oorspronkelijke regel'),
+                    children: [SelectableText(stop.sourceLine)]),
                 CheckboxListTile(
                   title: const Text('Dit is de hub, geen bezorgstop'),
                   value: hub, onChanged: (v) => redraw(() => hub = v ?? false),
@@ -66,6 +73,8 @@ Future<DeliveryStop?> editStopDialog(BuildContext context, DeliveryStop stop) {
               ]),
             ),
             actions: [
+              if (formError != null) Text(formError!,
+                style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
               TextButton(onPressed: () => close(null),
                 child: const Text('Annuleren')),
               FilledButton(onPressed: () {
@@ -75,11 +84,23 @@ Future<DeliveryStop?> editStopDialog(BuildContext context, DeliveryStop stop) {
                   redraw(() => boxesError = 'Vul een geheel getal vanaf 0 in.');
                   return;
                 }
+                final pc = postcode.text.replaceAll(' ', '').toUpperCase();
+                if (street.text.trim().isEmpty || (!hub &&
+                    (!RegExp(r'^[1-9]\d{0,4}$').hasMatch(house.text.trim()) ||
+                    !RegExp(r'^[1-9]\d{3}[A-Z]{2}$').hasMatch(pc) || city.text.trim().isEmpty))) {
+                  redraw(() => formError = 'Controleer straat, huisnummer, postcode en plaats.');
+                  return;
+                }
+                if (time.text.trim().isNotEmpty &&
+                    !RegExp(r'^(?:[01]?\d|2[0-3]):[0-5]\d$').hasMatch(time.text.trim())) {
+                  redraw(() => formError = 'Gebruik uu:mm of laat de tijd leeg.');
+                  return;
+                }
                 // Snapshot the data before dropping focus. The controller
                 // remains alive until the dialog actually leaves the tree.
                 close(stop.copyWith(
                   street: street.text.trim(), house: house.text.trim(),
-                  addition: addition.text.trim(),
+                  addition: addition.text.trim(), floor: floor.text.trim(),
                   postcode: postcode.text.replaceAll(' ', '').toUpperCase(),
                   city: city.text.trim(), time: time.text.trim(),
                   note: note.text.trim(), boxes: count, clearBoxes: count == null,

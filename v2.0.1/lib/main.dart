@@ -14,6 +14,7 @@ import 'services/route_batch.dart';
 import 'services/route_parser.dart';
 import 'services/route_storage.dart';
 import 'widgets/edit_stop_dialog.dart';
+import 'widgets/import_review.dart';
 import 'widgets/modal_lifecycle.dart';
 
 void main() {
@@ -73,7 +74,7 @@ class _RouteHomeState extends State<RouteHome> {
   int get _missingBoxes => _deliveries.where((s) => s.boxes == null).length;
   int get _needReview => _remaining.where((s) => !s.isReady).length;
   bool get _totalsMismatch =>
-    (_deliveries.isNotEmpty && _deliveries.last.number != _deliveries.length) ||
+    ParseReport(_stops, const [], '').missingNumbers.isNotEmpty || _missingBoxes > 0 ||
     (_expectedStops != null && _expectedStops != _deliveries.length) ||
     (_expectedBoxes != null && (_expectedBoxes != _boxTotal || _missingBoxes > 0));
 
@@ -104,8 +105,8 @@ class _RouteHomeState extends State<RouteHome> {
         _expectedStops = expectedStops;
         _expectedBoxes = expectedBoxes;
       });
-    } catch (e) {
-      _notice('Kon opgeslagen route niet laden: $e');
+    } catch (_) {
+      _notice('Kon opgeslagen route niet laden.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -152,8 +153,8 @@ class _RouteHomeState extends State<RouteHome> {
         }
         _stops.sort((a, b) => a.number.compareTo(b.number));
       });
-    } catch (e) {
-      _notice('Opslaan mislukt, wijziging niet verwerkt: $e');
+    } catch (_) {
+      _notice('Opslaan mislukt. Controleer de vrije opslagruimte.');
     }
   }
 
@@ -191,7 +192,7 @@ class _RouteHomeState extends State<RouteHome> {
       }
       if (choice == _ScanChoice.editLast) {
         if (pages.isNotEmpty) {
-          final revised = await _editOcrText(pages.last.rawText);
+          final revised = await editOcrText(context, pages.last.rawText);
           if (revised != null && mounted) {
             pages[pages.length - 1] = RouteParser.revise(pages.last, revised);
           }
@@ -247,9 +248,9 @@ class _RouteHomeState extends State<RouteHome> {
             });
           }
         }
-      } catch (e) {
+      } catch (_) {
         if (mounted) setState(() { _loading = false; _busyMessage = ''; });
-        _notice('Scannen mislukt: $e. De al gelezen pagina’s blijven beschikbaar.');
+        _notice('Scannen mislukt. De al gelezen pagina’s blijven beschikbaar.');
       }
     }
   }
@@ -332,6 +333,15 @@ class _RouteHomeState extends State<RouteHome> {
     );
   }
 
+  Future<void> _exportText() async {
+    if (_stops.isEmpty) { _notice('Nog geen route om te kopiëren.'); return; }
+    if (!await _ask('Routelijst kopiëren?', 'Alle adressen en notities gaan naar het systeemklembord. Andere apps kunnen ze lezen. Afleverstatussen worden niet meegekopieerd.', confirm: 'Kopiëren')) return;
+    try {
+      await Clipboard.setData(ClipboardData(text: _stops.map(MultiPageRoute.stopAsLine).join('\n')));
+      _notice('Routelijst gekopieerd. Wis het klembord na gebruik.');
+    } catch (_) { _notice('Kopiëren is niet gelukt.'); }
+  }
+
   Future<void> _pasteText() async {
     final raw = await showSettledDialog<String>(context: context,
       builder: (_) => ModalForm<String>(
@@ -359,244 +369,16 @@ class _RouteHomeState extends State<RouteHome> {
     }
   }
 
-  Future<String?> _editOcrText(String raw) {
-    return showSettledDialog<String>(context: context,
-      builder: (_) => ModalForm<String>(
-        initialValues: [raw],
-        builder: (ctx, fields, close) => AlertDialog(
-          title: const Text('Herkende regels corrigeren'),
-          content: SizedBox(width: 600, height: MediaQuery.sizeOf(ctx).height * .56,
-            child: Column(children: [
-              const Text('Eén stop per regel: stopnummer, tijd, adres + postcode + plaats, aantal dozen. '
-                'Je kunt regels toevoegen of corrigeren. Niets wordt opgeslagen voordat je importeert.',
-                style: TextStyle(fontSize: 12)),
-              const SizedBox(height: 10),
-              Expanded(child: TextField(
-                controller: fields.single, maxLines: null, expands: true, minLines: null,
-                keyboardType: TextInputType.multiline,
-                decoration: const InputDecoration(border: OutlineInputBorder(),
-                  hintText: '1 15:00 Vermeerstraat 21, 1816CK, Alkmaar 1'),
-              )),
-            ])),
-          actions: [
-            TextButton(onPressed: () => close(null), child: const Text('Annuleren')),
-            FilledButton(onPressed: () => close(fields.single.text),
-              child: const Text('Opnieuw verwerken')),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<String?> _editOcrLine(String original,
-      {String title = 'Eén bezorgregel corrigeren'}) {
-    return showSettledDialog<String>(context: context,
-      builder: (_) => ModalForm<String>(
-        initialValues: [original],
-        builder: (ctx, fields, close) => AlertDialog(
-          title: Text(title),
-          scrollable: true,
-          content: SizedBox(width: 500, child: Column(
-            mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Gebruik: stopnummer tijd straat + huisnr, postcode, plaats, dozen. '
-                  'De postcode en het stopnummer zijn belangrijk.'),
-              const SizedBox(height: 12),
-              TextField(controller: fields.single, minLines: 2, maxLines: 4,
-                decoration: const InputDecoration(border: OutlineInputBorder(),
-                  hintText: '4 15:23 Irenelaan 19, 1862EB, Bergen 1')),
-            ],
-          )),
-          actions: [
-            TextButton(onPressed: () => close(null), child: const Text('Annuleren')),
-            FilledButton(onPressed: () => close(fields.single.text.trim()),
-              child: const Text('Regel opslaan')),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _showImportPreview(ParseReport report,
       {int pageCount = 0, bool append = false}) async {
     if (!mounted) return;
-    var current = report;
-    // De hoogste bezorgstop of de hub-regel voorspelt hoeveel regels er horen
-    // te zijn, onafhankelijk van de hoeveelheid succesvol geparste adressen.
-    final initialExpected = (report.estimatedStopCount ?? report.deliveryCount).toString();
-    // Het OCR-dozentotaal is GEEN onafhankelijk totaal van het papier.
-    // Laat dit daarom leeg in plaats van foutief 9 of 35 dozen in te vullen.
-    var approved = false;
-    var allPagesConfirmed = pageCount == 0;
     try {
-      final totals = await showSettledDialog<(int, int?)>(context: context, barrierDismissible: false,
-        builder: (_) => ModalForm<(int, int?)>(
-          initialValues: [initialExpected, ''],
-          builder: (formContext, fields, close) {
-            final expected = fields[0];
-            final expectedBoxes = fields[1];
-            return StatefulBuilder(builder: (ctx, update) {
-              final inferred = current.estimatedStopCount;
-              final countMismatch = inferred != null && inferred != current.deliveryCount;
-              final visibleNumbers = current.stops.where((s) => !s.isHub).map((s) => s.number).toSet();
-              final missing = inferred == null ? <int>[] :
-                  [for (var n = 1; n <= inferred; n++) if (!visibleNumbers.contains(n)) n];
-              return AlertDialog(
-                title: Text(append ? 'Controleer de aangevulde route' : 'Controleer de geïmporteerde lijst'),
-                content: SizedBox(width: 550, height: math.min(MediaQuery.sizeOf(ctx).height * .70, 590),
-                  child: ListView(children: [
-                    if (pageCount > 0) Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Text('$pageCount pagina(’s) gescand. Controleer dat ook alle achterkanten aanwezig zijn.',
-                          style: const TextStyle(fontWeight: FontWeight.bold))),
-                    if (append) const Text('Bestaande stops en afgeleverde voortgang blijven bewaard. Nieuwe nummers worden toegevoegd.'),
-                    Text('${current.deliveryCount} herkende bezorgstops • '
-                        '${current.knownBoxes} herkende dozen'
-                        '${current.unknownBoxes > 0 ? ' • ${current.unknownBoxes} onbekend' : ''}',
-                      style: Theme.of(ctx).textTheme.titleMedium),
-                    if (inferred != null) Padding(padding: const EdgeInsets.only(top: 5),
-                      child: Text('Afgeleid uit stopnummering: $inferred bezorgstops',
-                        style: TextStyle(color: countMismatch ? Theme.of(ctx).colorScheme.error : null,
-                          fontWeight: countMismatch ? FontWeight.bold : FontWeight.normal))),
-                    if (countMismatch) const Padding(padding: EdgeInsets.only(top: 7),
-                      child: Text('ONVOLLEDIGE LIJST: het aantal herkende adressen wijkt af van de stopnummering. '
-                        'Controleer de ontbrekende regels voordat je navigeert.',
-                        style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold))),
-                    const SizedBox(height: 10),
-                    if (current.warnings.isNotEmpty) ...[
-                      Text('${current.warnings.length} aandachtspunten:',
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.deepOrange)),
-                      ...current.warnings.take(7).map((w) => Padding(
-                        padding: const EdgeInsets.only(top: 3), child: Text('• $w', style: const TextStyle(fontSize: 12)))),
-                      if (current.warnings.length > 7)
-                        Text('… en nog ${current.warnings.length - 7} aandachtspunten. '
-                          'Corrigeer de gemarkeerde stops of ontbrekende nummers.'),
-                      const SizedBox(height: 10),
-                    ],
-                    OutlinedButton.icon(onPressed: () async {
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      final revised = await _editOcrText(current.rawText);
-                      if (revised == null || !ctx.mounted) return;
-                      update(() {
-                        current = RouteParser.revise(current, revised);
-                        approved = false;
-                        expected.text = (current.estimatedStopCount ?? current.deliveryCount).toString();
-                        // Een eerder zelf ingevuld papiertotaal blijft behouden.
-                      });
-                    }, icon: const Icon(Icons.edit_note), label: const Text('OCR-tekst corrigeren / regels toevoegen')),
-                    if (missing.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Text('Ontbrekende stopnummers: ${missing.join(', ')}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
-                      const SizedBox(height: 4),
-                      Wrap(spacing: 5, runSpacing: 4, children: missing.map((number) =>
-                        ActionChip(label: Text('Stop $number toevoegen'),
-                          onPressed: () async {
-                            FocusManager.instance.primaryFocus?.unfocus();
-                            final revised = await _editOcrLine('$number ',
-                              title: 'Ontbrekende stop $number toevoegen');
-                            if (revised == null || !ctx.mounted) return;
-                            update(() {
-                              current = RouteParser.revise(current, '${current.rawText}\n$revised');
-                              approved = false;
-                            });
-                          })).toList()),
-                    ],
-                    const SizedBox(height: 10),
-                    const Text('Tik op een stop om alleen die regel te verbeteren:'),
-                    ...current.stops.map((s) => Card(
-                      child: ListTile(dense: true,
-                        title: Text('${s.number}. ${s.displayAddress}',
-                            style: const TextStyle(fontSize: 13)),
-                        subtitle: Text('${s.time} • ${s.boxes == null ? 'Dozen onbekend' : '${s.boxes} doos/dozen'}',
-                          style: TextStyle(fontSize: 12,
-                            color: s.boxes == null && !s.isHub ? Colors.deepOrange : null)),
-                        trailing: const Icon(Icons.edit_outlined, size: 19),
-                        onTap: () async {
-                          FocusManager.instance.primaryFocus?.unfocus();
-                          final revised = await _editOcrLine(MultiPageRoute.stopAsLine(s));
-                          if (revised == null || !ctx.mounted) return;
-                          update(() {
-                            final lines = current.rawText.split('\n');
-                            final at = lines.indexWhere((line) =>
-                                RegExp('^\\s*${s.number}\\s+').hasMatch(line));
-                            if (at >= 0) {
-                              lines[at] = revised;
-                            } else {
-                              lines.add(revised);
-                            }
-                            current = RouteParser.revise(current, lines.join('\n'));
-                            approved = false;
-                          });
-                        },
-                      ))),
-                    const Divider(height: 25),
-                    const Text('Vergelijk ook met het aantal stops op je werktelefoon. Als de werktelefoon 60 stops inclusief hub toont, verwacht je 59 BEZORGstops. '
-                      'Controleer het stop- en dozenoverzicht op papier. '
-                      'Het aantal dozen hieronder is de berekende OCR-som, geen onafhankelijk vastgesteld totaal.',
-                      style: TextStyle(fontSize: 12)),
-                    const SizedBox(height: 8),
-                    TextField(controller: expected, keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Bezorgstops volgens werktelefoon (zonder hub)',
-                        border: OutlineInputBorder())),
-                    const SizedBox(height: 8),
-                    TextField(controller: expectedBoxes, keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Verwacht aantal dozen (check papier)',
-                        border: OutlineInputBorder())),
-                    if (pageCount > 0) CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Ik heb ALLE pagina’s gecontroleerd, ook de achterkant'),
-                      subtitle: const Text('Zonder deze controle kan een lijst met opeenvolgende stopnummers toch onvolledig zijn.'),
-                      value: allPagesConfirmed,
-                      onChanged: (v) => update(() => allPagesConfirmed = v ?? false)),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Ik heb de stopnummers en aantallen met de papieren lijst vergeleken'),
-                      value: approved, onChanged: (v) => update(() => approved = v ?? false)),
-                  ]),
-                ),
-                actions: [
-                  TextButton(onPressed: () => close(null), child: const Text('Annuleren')),
-                  FilledButton(
-                    onPressed: !approved || !allPagesConfirmed || current.stops.isEmpty ||
-                    current.warnings.any((w) => w.contains('staat meerdere keren')) ? null : () async {
-                      final count = int.tryParse(expected.text);
-                      final boxes = int.tryParse(expectedBoxes.text);
-                      if (count == null || count < 1 ||
-                          (expectedBoxes.text.trim().isNotEmpty && (boxes == null || boxes < 0))) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text(
-                          'Vul een geldig aantal stops in. Dozentotaal mag leeg zijn als dit niet op papier staat.')));
-                        return;
-                      }
-                      if (count != current.deliveryCount || (boxes != null && boxes != current.knownBoxes) ||
-                          current.unknownBoxes > 0 || countMismatch) {
-                        FocusManager.instance.primaryFocus?.unfocus();
-                        final accepted = await showSettledDialog<bool>(context: ctx, builder: (warningCtx) => AlertDialog(
-                          title: const Text('Verschil in aantallen'),
-                          content: Text('Verwacht: $count stops, ${boxes?.toString() ?? 'onbekend'} dozen. Herkend: '
-                            '${current.deliveryCount} stops, ${current.knownBoxes} zeker herkende dozen '
-                            '(${current.unknownBoxes} zonder aantal). De route wordt als ONVOLLEDIG gemarkeerd. '
-                            'Gebruik bij voorkeur "OCR-tekst corrigeren" voordat je importeert.'),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.pop(warningCtx, false), child: const Text('Terug')),
-                            FilledButton(onPressed: () => Navigator.pop(warningCtx, true),
-                              child: const Text('Importeer met waarschuwing')),
-                          ],
-                        ));
-                        if (accepted == true && ctx.mounted) await close((count, boxes));
-                        return;
-                      }
-                      await close((count, boxes));
-                    },
-                    child: const Text('Importeren'),
-                  ),
-                ],
-              );
-            });
-          },
-        ));
-      if (totals == null || !mounted) return;
-      final (expectedStops, expectedBoxes) = totals;
+      final reviewed = await reviewImport(context, report, pageCount: pageCount,
+        existing: append ? _stops.map((s) => s.number).toSet() : const {},
+        expectedStops: append ? _expectedStops : null,
+        expectedBoxes: append ? _expectedBoxes : null);
+      if (reviewed == null || !mounted) return;
+      final (current, expectedStops, expectedBoxes) = reviewed;
       if (append) {
         final existingNumbers = _stops.map((s) => s.number).toSet();
         final added = current.stops.where((s) => !existingNumbers.contains(s.number)).toList();
@@ -608,9 +390,11 @@ class _RouteHomeState extends State<RouteHome> {
             '${added.length} nieuwe stops toevoegen? De bestaande bezorgingen, '
             'afgevinkte voortgang en adresvalidaties blijven behouden.',
             confirm: 'Voeg stops toe')) return;
+        await RoutePreferences.setLaunchedIds([]);
         await _storage.insertNewStops(added);
         if (!mounted) return;
         setState(() {
+          _launchedIds = [];
           _stops = [..._stops, ...added]
             ..sort((a, b) => a.number.compareTo(b.number));
           _expectedStops = expectedStops;
@@ -635,30 +419,36 @@ class _RouteHomeState extends State<RouteHome> {
       await RoutePreferences.setExpectedTotals(
           expectedStops, expectedBoxes);
       _notice('Route opgeslagen. Controleer de adressen via PDOK vóór navigeren.');
-      await _verifyAll();
+
     } catch (_) {
       _notice('Route kon niet volledig worden opgeslagen. Controleer de huidige lijst.');
     }
   }
 
   Future<void> _verifyAll() async {
-    if (_verifying) return;
+    if (_busy) return;
     final candidates = _remaining.where((s) => !s.isReady && !s.checkMessage.startsWith('OCR:')).toList();
     if (candidates.isEmpty) {
       _notice('Geen niet-gevalideerde bezorgstops.');
       return;
     }
+    if (!await _ask('Adressen controleren via PDOK?',
+        'Voor ${candidates.length} stops worden postcode en huisnummer via internet opgevraagd. Foto’s en notities blijven op dit toestel.', confirm: 'Controleren') || !mounted) return;
     setState(() { _verifying = true; _cancelVerification = false;
       _verifiedProgress = 0; _verificationTotal = candidates.length; });
     try {
       for (final stop in candidates) {
-        if (_cancelVerification) break;
+        if (_cancelVerification || !mounted) break;
         final current = _stops.where((s) => s.number == stop.number).firstOrNull;
         if (current == null) continue;
         final checked = await _validator.check(current);
         await _setStop(checked);
         if (!mounted) return;
         setState(() => _verifiedProgress++);
+        if (checked.check == AddressCheck.offline) {
+          _notice('PDOK niet bereikbaar. Controleer later opnieuw of bevestig handmatig.');
+          return;
+        }
       }
     } finally {
       if (mounted) setState(() => _verifying = false);
@@ -732,13 +522,17 @@ class _RouteHomeState extends State<RouteHome> {
       await RoutePreferences.setLaunchedIds(ids);
       await _storage.delete(s.number);
       if (mounted) setState(() { _stops.removeWhere((x) => x.number == s.number); _launchedIds = ids; });
-    } catch (e) {
-      _notice('Verwijderen mislukt: $e');
+    } catch (_) {
+      _notice('Verwijderen mislukt.');
     }
   }
 
   Future<void> _launch(List<DeliveryStop> targets, {bool copyOnly = false, bool trackBatch = false}) async {
     if (_busy || targets.isEmpty) return;
+    if (copyOnly && _provider == MapsProvider.google && targets.length > 4) {
+      _notice('Mobiele browsers ondersteunen maximaal 3 tussenstops. Open in de Maps-app of kies maximaal 4 stops.');
+      return;
+    }
     if (targets.any((s) => !s.isReady)) {
       _notice('Controleer eerst alle adressen in deze groep.');
       return;
@@ -789,9 +583,11 @@ class _RouteHomeState extends State<RouteHome> {
       'Markeer alleen deze nog openstaande stops als afgeleverd: ${group.map((s) => s.number).join(', ')}. Bevestig dit uitsluitend na de bezorging.',
       confirm: 'Ja, afgeleverd');
     if (!ok || !mounted) return;
-    final ids = group.map((s) => s.number).toSet();
-    final changed = _stops.map((s) => ids.contains(s.number) && s.state == StopState.open
-        ? s.copyWith(state: StopState.delivered) : s).toList();
+    await _saveProgress(RouteProgress.complete(_stops, _launchedIds));
+  }
+
+  Future<void> _saveProgress(List<DeliveryStop> changed) async {
+    if (!mounted || _busy) return;
     setState(() => _loading = true);
     try {
       await _storage.replace(changed);
@@ -805,8 +601,10 @@ class _RouteHomeState extends State<RouteHome> {
   Future<void> _clearActiveGroup() async {
     if (!await _ask('Nieuwe groep samenstellen?',
       'De geopende groep wordt vergeten. Afgevinkte stops blijven bewaard.', confirm: 'Nieuwe groep')) return;
-    await RoutePreferences.setLaunchedIds([]);
-    if (mounted) setState(() => _launchedIds = []);
+    try {
+      await RoutePreferences.setLaunchedIds([]);
+      if (mounted) setState(() => _launchedIds = []);
+    } catch (_) { _notice('Groep kon niet worden gewist.'); }
   }
 
   Future<void> _resumeFrom() async {
@@ -824,22 +622,16 @@ class _RouteHomeState extends State<RouteHome> {
     ));
     if (selected == null || !mounted) return;
     if (!await _ask('Hervatten vanaf stop $selected?',
-        'Alle eerdere niet-overgeslagen bezorgstops worden als AFGELEVERD gemarkeerd. '
+        'Deze stop gaat open. Eerdere niet-overgeslagen stops worden afgeleverd. De actieve groep vervalt. '
         'Doe dit alleen als je deze leveringen echt hebt gedaan.', confirm: 'Bevestig voortgang')) return;
-    final changed = _stops.map((s) => !s.isHub && s.number < selected && s.state != StopState.skipped
-        ? s.copyWith(state: StopState.delivered) : s).toList();
-    await _storage.replace(changed);
-    if (mounted) setState(() => _stops = changed);
+    await _saveProgress(RouteProgress.resume(_stops, selected));
   }
 
   Future<void> _resetProgress() async {
     if (!await _ask('Voortgang wissen?',
         'Alle afleverstatussen gaan terug naar Openstaand. Adresvalidaties blijven behouden.',
         confirm: 'Reset voortgang')) return;
-    await RoutePreferences.setLaunchedIds([]);
-    final changed = _stops.map((s) => s.copyWith(state: StopState.open)).toList();
-    await _storage.replace(changed);
-    if (mounted) setState(() { _stops = changed; _launchedIds = []; });
+    await _saveProgress(_stops.map((s) => s.copyWith(state: StopState.open)).toList());
   }
 
   Future<void> _clearRoute() async {
@@ -932,8 +724,8 @@ class _RouteHomeState extends State<RouteHome> {
         _provider = savedProvider; _batchSize = savedSize; _useCoordinates = savedCoords;
         _includeHub = savedHub; _expectedStops = totalStops; _expectedBoxes = totalBoxes;
       });
-    } catch (e) {
-      _notice('Instellingen konden niet volledig worden opgeslagen: $e');
+    } catch (_) {
+      _notice('Instellingen konden niet volledig worden opgeslagen.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -970,11 +762,13 @@ class _RouteHomeState extends State<RouteHome> {
           IconButton(tooltip: 'Instellingen', onPressed: _busy ? null : _showSettings,
             icon: const Icon(Icons.tune)),
           PopupMenuButton<String>(enabled: !_busy, onSelected: (value) {
+            if (value == 'export') _exportText();
             if (value == 'resume') _resumeFrom();
             if (value == 'reset') _resetProgress();
             if (value == 'add') _addStop();
             if (value == 'clear') _clearRoute();
           }, itemBuilder: (ctx) => const [
+            PopupMenuItem(value: 'export', child: Text('Routelijst kopiëren')),
             PopupMenuItem(value: 'resume', child: Text('Hervat vanaf stop…')),
             PopupMenuItem(value: 'add', child: Text('Stop handmatig toevoegen')),
             PopupMenuItem(value: 'reset', child: Text('Voortgang resetten')),
@@ -1063,6 +857,8 @@ class _RouteHomeState extends State<RouteHome> {
         Text('Papieren lijst: ${_expectedStops ?? '?'} stops • ${_expectedBoxes ?? '?'} dozen',
             style: const TextStyle(fontSize: 12)),
       ],
+      if (_expectedStops == null || _expectedBoxes == null)
+        const Text('Aantallen nog niet volledig vergeleken met papier. Vul ze aan in Instellingen.'),
       if (_totalsMismatch) ...[
         const SizedBox(height: 7),
         const Text('LET OP: lijsttotalen komen niet overeen. Corrigeer adressen/aantallen of pas de verwachte totalen aan in Instellingen.',
@@ -1097,7 +893,7 @@ class _RouteHomeState extends State<RouteHome> {
         Text('${_provider.label} • maximaal $_batchSize stops per groep', style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 8),
         Text(targets.isEmpty ? 'Alle bezorgstops zijn afgehandeld.'
-            : '${targets.length} stops: ${targets.first.number} t/m ${targets.last.number}'),
+            : '${targets.length} stops: ${targets.map((s) => s.number).join(', ')}'),
         if (targets.isNotEmpty) ...[
           const SizedBox(height: 7),
           Text('Eerst: ${targets.first.displayAddress}', style: Theme.of(context).textTheme.bodyMedium),
@@ -1120,6 +916,11 @@ class _RouteHomeState extends State<RouteHome> {
               icon: const Icon(Icons.link), label: const Text('Kopieer link')),
             if (_activeGroup.isNotEmpty) TextButton(onPressed: _busy ? null : _clearActiveGroup, child: const Text('Nieuwe groep')),
           ]),
+          if (targets.length > 1)
+            OutlinedButton.icon(onPressed: _busy || !targets.first.isReady ? null :
+              () => _launch([targets.first], trackBatch: true),
+              icon: const Icon(Icons.near_me_outlined),
+              label: Text('Alleen stop ${targets.first.number} openen')),
           if (_activeGroup.isNotEmpty) SizedBox(width: double.infinity, child: OutlinedButton.icon(
             onPressed: _busy ? null : _completeGroup,
             icon: const Icon(Icons.done_all), label: const Text('Geopende groep afgeleverd'))),
