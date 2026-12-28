@@ -8,7 +8,7 @@ import '../models/address_parts.dart';
 /// BAG/PDOK validation. A postcode+house match is NOT necessarily a unique
 /// delivery address: Dutch flat numbers and house-letter suffixes matter.
 class AddressValidator {
-  AddressValidator({http.Client? client}) : _client = client;
+  AddressValidator({this._client});
 
   final http.Client? _client;
 

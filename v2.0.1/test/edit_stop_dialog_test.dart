@@ -1,7 +1,7 @@
 import 'package:bezorgroute/models/stop.dart';
 import 'package:bezorgroute/theme.dart';
 import 'package:bezorgroute/widgets/edit_stop_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

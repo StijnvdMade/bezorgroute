@@ -1,4 +1,4 @@
-# BezorgRoute 2.1.0
+# BezorgRoute 2.1.1
 
 BezorgRoute zet een papieren bezorglijst om in opeenvolgende groepen voor Google Maps. De app bewaart stops en voortgang lokaal. Je hebt geen account of betaalde dienst nodig. Gebruik de app uitsluitend als je geparkeerd staat.
 
@@ -48,7 +48,7 @@ flutter build apk --debug --no-pub --target-platform android-arm64
 
 In PowerShell kun je vanuit de repositoryroot ook `.\v2.0.1\setup_windows.ps1` gebruiken. De APK komt in `v2.0.1/build/app/outputs/flutter-apk/app-debug.apk`. Gebruik `flutter devices` en `flutter run` vanuit de appmap voor een aangesloten testtelefoon met USB-foutopsporing.
 
-De afzonderlijke SQLite-integratietest draait op Linux met de SQLite-bibliotheek en ontwikkellink (`libsqlite3-dev` op Ubuntu). Voer vanuit de repositoryroot uit.
+De afzonderlijke SQLite-integratietest draait op Linux met de SQLite-bibliotheek (`libsqlite3-0` op Ubuntu). Voer vanuit de repositoryroot uit.
 
 ```bash
 cd integration
@@ -58,7 +58,16 @@ flutter test --no-pub
 
 ## GitHub Actions
 
-Android ARM64 draait op push naar main en handmatig via Actions. De workflow cachet Flutter, Pub en Gradle, controleert de code, draait tests en controleert APK-handtekening en architectuur. Open [Actions](https://github.com/StijnvdMade/bezorgroute/actions), kies Android ARM64, open de geslaagde run en download onder Artifacts de ZIP. Pak de APK uit. Ondertekende pre-releases staan ook onder [Releases](https://github.com/StijnvdMade/bezorgroute/releases). Voor deze privérepository moet je ingelogd zijn. Gebruik bij een privérepository alleen de inbegrepen Actions-minuten en stel de bestedingslimiet in op nul.
+De workflow draait bij een push naar `main` en op verzoek. Een commit met `[skip ci]` slaat de automatische start over. De workflow cachet Flutter, Pub en Gradle, analyseert de code, draait de tests en controleert de handtekening, het pakket-ID, de versie en de architectuur van de APK. Gebruik alleen de inbegrepen Actions-minuten en stel de bestedingslimiet in op nul.
+
+### Test-APK downloaden
+
+1. Log in bij GitHub en open [Actions → Android ARM64](https://github.com/StijnvdMade/bezorgroute/actions/workflows/android.yml). Kies **Run workflow** en selecteer **main**. **Re-run jobs** gebruikt de oude commit en mist latere reparaties.
+2. Laat de optie voor publicatie van een tijdelijke test-APK aan staan als je zonder vaste sleutel een testversie onder Releases wilt. Start de workflow.
+3. Na een geslaagde publicatie staat de downloadlink in het runoverzicht en vind je het bestand onder [Releases → Assets](https://github.com/StijnvdMade/bezorgroute/releases). Kies het bestand dat eindigt op `.apk`. De workflow vergelijkt de SHA-256 met die van de upload.
+4. Is alleen de stap **build** geslaagd? Open de run, download de ZIP onder **Artifacts** en pak de APK uit. Het artifact blijft zeven dagen beschikbaar. Bij een mislukte analyse of test wordt geen APK gebouwd.
+
+### Vaste ondertekening
 
 Configureer onder Settings → Secrets and variables → Actions vier repository secrets voor vaste ondertekening op main.
 
@@ -69,6 +78,6 @@ Configureer onder Settings → Secrets and variables → Actions vier repository
 | ANDROID_KEY_ALIAS | Alias van de bestaande sleutel |
 | ANDROID_KEY_PASSWORD | Wachtwoord van de sleutel |
 
-Bewaar de originele sleutel veilig buiten Git en zorg voor een back-up. Zonder secrets of buiten main krijg je alleen een debugbuild met tijdelijke sleutel. Een deels ingevulde configuratie op main stopt de build. Gebruik debugbuilds alleen op een apart testtoestel of emulator.
+Bewaar de originele sleutel veilig buiten Git en zorg voor een back-up. Met alle vier secrets publiceert een geslaagde build op main een vast ondertekende pre-release. Een deels ingevulde configuratie op main stopt de build. Zonder secrets maakt de workflow een debugbuild met een tijdelijke sleutel. Alleen een handmatige run op main met de publicatieoptie aan kan deze als **testversie** publiceren. Gebruik debugbuilds alleen op een apart testtoestel of emulator.
 
-Op main publiceert de workflow een ondertekende APK als pre-release als GitHub Actions schrijfrechten voor Releases mag gebruiken. De tag bevat de versie uit pubspec en het buildnummer (10000 plus het workflowvolgnummer). Start voor een nieuwe versie een nieuwe run. Een herhaling van dezelfde run hergebruikt het nummer. Verhoog bij vervanging van de workflow zo nodig de basis zodat het nummer hoger blijft dan alle eerdere versies.
+Voor publicatie moet GitHub Actions schrijfrechten voor Releases krijgen. De tag bevat de versie uit pubspec en het buildnummer (10000 plus het workflowvolgnummer). Start voor een nieuwe versie een nieuwe run. Een herhaling van dezelfde run hergebruikt het nummer. Verhoog bij vervanging van de workflow zo nodig de basis zodat het nummer hoger blijft dan alle eerdere versies.

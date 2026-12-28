@@ -2,7 +2,7 @@ import 'package:bezorgroute/main.dart';
 import 'package:bezorgroute/models/stop.dart';
 import 'package:bezorgroute/services/route_storage.dart';
 import 'package:bezorgroute/theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

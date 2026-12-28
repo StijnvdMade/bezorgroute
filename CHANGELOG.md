@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 2.1.1+12
+
+- De app en widgettests gebruiken het officiële pakket `material_ui` voor Flutter 3.50.4. De strikte analyse blijft actief.
+- De SQLite-integratietest werkt ook op Linux met alleen de standaard SQLite-bibliotheek.
+- Een handmatige build op main kan zonder vaste sleutel een duidelijk gemarkeerde testversie met ARM64-APK onder Releases publiceren.
+- De workflow toont analysefouten in GitHub, controleert pakket-ID en versie van de APK en verifieert de SHA-256 van de publicatie voordat de downloadlink in het runoverzicht verschijnt.
+
 ## 2.1.0+11
 
 - Verbeterde handmatige import voor genummerde straten, huisletters, etages en instructies. De oorspronkelijke regel blijft raadpleegbaar.

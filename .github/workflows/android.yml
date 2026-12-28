@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_test:
+        description: Publiceer op main ook zonder vaste sleutel een tijdelijke test-APK onder Releases
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -18,10 +23,10 @@ jobs:
       release: ${{ steps.apk.outputs.release }}
       tag: ${{ steps.apk.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -32,12 +37,21 @@ jobs:
           flutter-version: '3.50.4'
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: flutter analyze --no-pub
+      - name: flutter analyze --no-pub
+        run: |
+          set -eo pipefail
+          if ! flutter analyze --no-pub 2>&1 | tee "$RUNNER_TEMP/analyze.log"; then
+            while IFS= read -r line; do
+              echo "::error title=Flutter-analyse::${line//'%'/'%25'}"
+            done < <(grep -E '^[[:space:]]*(error|warning|info) ' "$RUNNER_TEMP/analyze.log" | head -15)
+            exit 1
+          fi
       - run: flutter test --no-pub
       - name: SQLite integration
         working-directory: integration
         run: flutter pub get && flutter test --no-pub
-      - id: apk
+      - name: Bouw en controleer ARM64-APK
+        id: apk
         env:
           KEY_DATA: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
           ANDROID_STORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_STORE_PASSWORD || '' }}
@@ -66,6 +80,8 @@ jobs:
           cp "build/app/outputs/flutter-apk/app-$mode.apk" "$apk"
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$tools" verify "$apk"
+          "$(dirname "$tools")/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='nl.routehelper.bezorgroute' versionCode='$number' versionName='$version'" "$RUNNER_TEMP/badging.txt"
           unzip -Z1 "$apk" > "$RUNNER_TEMP/files.txt"
           grep -qx 'lib/arm64-v8a/libflutter.so' "$RUNNER_TEMP/files.txt"
           if grep '^lib/' "$RUNNER_TEMP/files.txt" | grep -v '^lib/arm64-v8a/'; then
@@ -74,26 +90,48 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "release=$mode" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: BezorgRoute-${{ steps.apk.outputs.tag }}-arm64-${{ steps.apk.outputs.release }}
           path: v2.0.1/BezorgRoute-*.apk
           if-no-files-found: error
           retention-days: 7
+          compression-level: 0
 
   publish:
     needs: build
-    if: needs.build.outputs.release == 'release' && github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (needs.build.outputs.release == 'release' ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish_test))
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
-          merge-multiple: true
-      - env:
+          name: BezorgRoute-${{ needs.build.outputs.tag }}-arm64-${{ needs.build.outputs.release }}
+      - name: Publiceer pre-release met downloadbare APK
+        env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.tag }}
+          MODE: ${{ needs.build.outputs.release }}
         run: |
-          gh release create "$TAG" BezorgRoute-*.apk --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --prerelease --title "BezorgRoute $TAG" --generate-notes
+          set -euo pipefail
+          apk="BezorgRoute-$TAG-arm64-$MODE.apk"
+          test -s "$apk"
+          title="BezorgRoute $TAG"
+          notes="Download de ARM64-APK onder Assets. Voor updates is dezelfde ondertekeningssleutel vereist."
+          if [[ "$MODE" == debug ]]; then
+            title="$title – testversie"
+            notes="**Testversie met tijdelijke debugsleutel.** Download de ARM64-APK onder Assets. Gebruik bij voorkeur een apart testtoestel met fictieve gegevens. Als Android een update weigert, verwijder je bestaande app dan niet. Daarmee verlies je de lokale route."
+          fi
+          digest=$(sha256sum "$apk" | cut -d' ' -f1)
+          printf '%s\n\nSHA-256 `%s`\n' "$notes" "$digest" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" "$apk" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --latest=false --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          url=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+            --jq "select(.prerelease and (.draft | not)) | .assets[] | select(.digest == \"sha256:$digest\" and .state == \"uploaded\") | .browser_download_url")
+          test -n "$url"
+          echo "[Download $title ($MODE, ARM64)]($url)" >> "$GITHUB_STEP_SUMMARY"

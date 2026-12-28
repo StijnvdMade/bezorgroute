@@ -9,3 +9,4 @@
 - Voer daarnaast vanuit `integration` de zelfstandige SQLite-test uit met `flutter pub get` en `flutter test --no-pub`. De extra testbibliotheken horen niet bij de mobiele app.
 - Houd de gedrukte stopvolgorde aan, bewaar de oorspronkelijke regel en blokkeer tegenstrijdige nummers. Voeg pagina’s transactioneel toe. Verifieer adressen opnieuw na wijzigen of terugzetten van een kopie.
 - Houd de Maps-app expliciet als Android-bestemming aan. Gebruik maximaal negen tussenstops plus bestemming. Controleer de ARM64-APK, ondertekening en het buildnummer vóór publicatie.
+- Importeer Material via `package:material_ui/material_ui.dart`. Houd de analyse strikt. Publiceer een tijdelijke debugbuild uitsluitend als herkenbare testversie op handmatig verzoek. Gebruik voor updates de bestaande vaste sleutel.

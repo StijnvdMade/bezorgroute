@@ -1,4 +1,4 @@
-# BezorgRoute 2.1.0
+# BezorgRoute 2.1.1
 
 De Flutter-app staat in deze map om bestaande installatiescripts en paden te behouden. Volg de [actuele installatie- en buildinstructies](../README.md) voor Android, Windows, Git Bash en GitHub Actions. Deze map bevat de werkende Android-projectstructuur. Het PowerShell-script controleert de dependencies, analyseert de code, draait tests en bouwt een debug-APK. Met `-SkipBuild` sla je alleen de APK over.
 

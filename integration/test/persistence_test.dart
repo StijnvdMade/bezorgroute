@@ -1,4 +1,6 @@
+import 'dart:ffi';
 import 'dart:io';
+
 import 'package:bezorgroute/models/stop.dart';
 import 'package:bezorgroute/services/multi_page_route.dart';
 import 'package:bezorgroute/services/route_batch.dart';
@@ -6,6 +8,15 @@ import 'package:bezorgroute/services/route_parser.dart';
 import 'package:bezorgroute/services/route_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqlite3/open.dart';
+
+void _initSqlite() {
+  // Linux runners may have only the versioned SQLite runtime library.
+  open.overrideFor(
+    OperatingSystem.linux,
+    () => DynamicLibrary.open('libsqlite3.so.0'),
+  );
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -13,7 +24,7 @@ void main() {
     'Opslaan, heropenen, pagina toevoegen en rollback op conflict',
     () async {
       sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
+      databaseFactory = createDatabaseFactoryFfi(ffiInit: _initSqlite);
       final directory = await Directory.systemTemp.createTemp(
         'bezorgroute_test_',
       );
