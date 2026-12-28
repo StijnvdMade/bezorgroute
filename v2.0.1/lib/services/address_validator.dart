@@ -12,6 +12,60 @@ class AddressValidator {
 
   final http.Client? _client;
 
+  // Locatieserver v3.1 accepts at most 50 rows per request. A single
+  // postcode/number pair can still have multiple pages of apartment numbers.
+  static const _pageSize = 50;
+  static const _maxPages = 10;
+
+  Future<List<Map<String, dynamic>>?> _fetchAddresses(DeliveryStop stop) async {
+    final docs = <Map<String, dynamic>>[];
+    int? expected;
+    for (var page = 0; page < _maxPages; page++) {
+      // Solr joins bare search terms with OR. Require both fields, leaving
+      // suffixes out so we can compare all registered variants locally.
+      final uri = Uri.https(
+        'api.pdok.nl',
+        '/bzk/locatieserver/search/v3_1/free',
+        {
+          'q':
+              'postcode:${stop.postcode.toUpperCase()} AND huisnummer:${stop.house}',
+          'fq': 'type:adres',
+          'rows': '$_pageSize',
+          'start': '${docs.length}',
+          'fl':
+              'type,postcode,huisnummer,straatnaam,woonplaatsnaam,'
+              'huisletter,huisnummertoevoeging,centroide_ll',
+        },
+      );
+      const headers = {'Accept': 'application/json'};
+      final response =
+          await (_client?.get(uri, headers: headers) ??
+                  http.get(uri, headers: headers))
+              .timeout(const Duration(seconds: 9));
+      if (response.statusCode != 200) {
+        throw http.ClientException('HTTP ${response.statusCode}');
+      }
+      final json =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      final result = json['response'] as Map<String, dynamic>;
+      final batch = result['docs'] as List<dynamic>;
+      final count = result['numFound'] as int? ?? batch.length;
+      expected ??= count;
+      // Never use an incomplete or changing set to confirm a unique address.
+      if (result['numFoundExact'] == false ||
+          (result['start'] ?? 0) != docs.length ||
+          count != expected ||
+          count > _maxPages * _pageSize ||
+          docs.length + batch.length > count ||
+          (batch.isEmpty && docs.length < count)) {
+        return null;
+      }
+      docs.addAll(batch.cast<Map<String, dynamic>>());
+      if (docs.length == count) return docs;
+    }
+    return null;
+  }
+
   static String _normalize(String input) => input
       .toLowerCase()
       .replaceAll(RegExp(r'\([^)]*\)'), '')
@@ -47,9 +101,8 @@ class AddressValidator {
         AddressCheck.warning,
       );
     }
-    if (!RegExp(
-          r'^[1-9][0-9]{3}[A-Z]{2}$',
-        ).hasMatch(stop.postcode.toUpperCase()) ||
+    if (!RegExp(r'^[1-9][0-9]{3}[A-Z]{2}$')
+            .hasMatch(stop.postcode.toUpperCase()) ||
         !RegExp(r'^[1-9]\d{0,4}$').hasMatch(stop.house) ||
         stop.street.trim().isEmpty ||
         stop.city.trim().isEmpty) {
@@ -59,43 +112,16 @@ class AddressValidator {
       );
     }
 
-    // Query the base address without suffix: PDOK may register floor numbers
-    // separately and a query such as '1053AR 46H' can hide valid matches.
-    final uri =
-        Uri.https('api.pdok.nl', '/bzk/locatieserver/search/v3_1/free', {
-          'q': '${stop.postcode} ${stop.house}',
-          'fq': 'type:adres',
-          'rows': '100',
-          'fl':
-              'type,postcode,huisnummer,straatnaam,woonplaatsnaam,'
-              'huisletter,huisnummertoevoeging,centroide_ll',
-        });
-
     try {
-      // Dependency injection permits deterministic offline widget/unit tests.
-      final client = _client;
-      final response =
-          await (client == null
-                  ? http.get(uri, headers: {'Accept': 'application/json'})
-                  : client.get(uri, headers: {'Accept': 'application/json'}))
-              .timeout(const Duration(seconds: 9));
-      if (response.statusCode != 200) {
-        throw Exception('HTTP ${response.statusCode}');
-      }
-
-      final json =
-          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-      final result = json['response'] as Map<String, dynamic>;
-      final docs = result['docs'] as List<dynamic>;
-      if ((result['numFound'] as int? ?? docs.length) > docs.length) {
+      final docs = await _fetchAddresses(stop);
+      if (docs == null) {
         return _warn(
           stop,
-          'Te veel mogelijke matches. Controleer het adres.',
-          AddressCheck.ambiguous,
+          'PDOK gaf geen volledig resultaat. Probeer opnieuw.',
+          AddressCheck.warning,
         );
       }
       final addresses = docs
-          .whereType<Map<String, dynamic>>()
           .where((d) => '${d['type'] ?? ''}'.toLowerCase() == 'adres')
           .toList();
       if (addresses.isEmpty) {
@@ -203,9 +229,8 @@ class AddressValidator {
           'Adres niet eenduidig gevonden; controleer toevoeging.',
         );
       }
-      final point = RegExp(
-        r'POINT\s*\(\s*(-?[\d.]+)\s+(-?[\d.]+)\s*\)',
-      ).firstMatch('${selected['centroide_ll'] ?? ''}');
+      final point = RegExp(r'POINT\s*\(\s*(-?[\d.]+)\s+(-?[\d.]+)\s*\)')
+          .firstMatch('${selected['centroide_ll'] ?? ''}');
       final lng = point == null ? null : _asDouble(point.group(1));
       final lat = point == null ? null : _asDouble(point.group(2));
       if (lat == null ||
@@ -232,8 +257,7 @@ class AddressValidator {
       return stop.copyWith(
         check: AddressCheck.offline,
         clearCoordinates: true,
-        checkMessage:
-            'PDOK tijdelijk niet bereikbaar of ongeldig antwoord. Probeer opnieuw.',
+        checkMessage: 'PDOK tijdelijk niet bereikbaar of ongeldig antwoord. Probeer opnieuw.',
       );
     }
   }

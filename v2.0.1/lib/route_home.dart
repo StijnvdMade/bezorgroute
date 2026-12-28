@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+
 import 'models/stop.dart';
 import 'widgets/route_settings.dart';
 import 'widgets/scan_sheet.dart';
@@ -25,9 +27,10 @@ part 'widgets/route_cards.dart';
 part 'widgets/route_view.dart';
 
 class RouteHome extends StatefulWidget {
-  const RouteHome({super.key, this.recognizer, this.storage});
+  const RouteHome({super.key, this.recognizer, this.storage, this.validator});
   final RouteStorage? storage;
   final RouteRecognizer? recognizer;
+  final AddressValidator? validator;
   @override
   State<RouteHome> createState() => _RouteHomeState();
 }
@@ -36,7 +39,7 @@ class _RouteHomeState extends State<RouteHome> {
   late final _storage = widget.storage ?? RouteStorage();
   final _ocr = PhotoOcr();
   late final RouteRecognizer _recognizer = widget.recognizer ?? _ocr;
-  final _validator = AddressValidator();
+  late final _validator = widget.validator ?? AddressValidator();
   List<DeliveryStop> _stops = [];
   bool _loading = true;
   bool _loadFailed = false;
@@ -168,10 +171,10 @@ class _RouteHomeState extends State<RouteHome> {
     return result ?? false;
   }
 
-  Future<void> _setStop(DeliveryStop stop) async {
+  Future<bool> _setStop(DeliveryStop stop) async {
     try {
       await _storage.save(stop);
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         final idx = _stops.indexWhere((x) => x.number == stop.number);
         if (idx < 0) {
@@ -181,8 +184,10 @@ class _RouteHomeState extends State<RouteHome> {
         }
         _stops.sort((a, b) => a.number.compareTo(b.number));
       });
+      return true;
     } catch (_) {
       _notice('Opslaan mislukt. Controleer de vrije opslagruimte.');
+      return false;
     }
   }
 
@@ -549,7 +554,11 @@ class _RouteHomeState extends State<RouteHome> {
         .where((s) => !s.isReady && !s.checkMessage.startsWith('OCR:'))
         .toList();
     if (candidates.isEmpty) {
-      _notice('Geen niet-gevalideerde bezorgstops.');
+      _notice(
+        _needReview > 0
+            ? 'Corrigeer eerst de gemarkeerde scanregels.'
+            : 'Alle openstaande bezorgadressen zijn al gecontroleerd.',
+      );
       return;
     }
     if (!await _ask(
@@ -566,6 +575,7 @@ class _RouteHomeState extends State<RouteHome> {
       _verifiedProgress = 0;
       _verificationTotal = candidates.length;
     });
+    var exact = 0;
     try {
       for (final stop in candidates) {
         if (_cancelVerification || !mounted) break;
@@ -574,12 +584,12 @@ class _RouteHomeState extends State<RouteHome> {
             .firstOrNull;
         if (current == null) continue;
         final checked = await _validator.check(current);
-        await _setStop(checked);
-        if (!mounted) return;
+        if (!await _setStop(checked) || !mounted) return;
+        if (checked.check == AddressCheck.verified) exact++;
         setState(() => _verifiedProgress++);
         if (checked.check == AddressCheck.offline) {
           _notice(
-            'PDOK niet bereikbaar. Controleer later opnieuw of bevestig handmatig.',
+            'PDOK niet bereikbaar bij stop ${stop.number}. Probeer later opnieuw. Eerdere resultaten zijn bewaard.',
           );
           return;
         }
@@ -588,7 +598,11 @@ class _RouteHomeState extends State<RouteHome> {
       if (mounted) setState(() => _verifying = false);
     }
     if (mounted) {
-      _notice('Adrescontrole afgerond. Controleer de oranje waarschuwingen.');
+      _notice(
+        _verifiedProgress < _verificationTotal
+            ? 'Controle gestopt na $_verifiedProgress van $_verificationTotal adressen. Resultaten zijn bewaard.'
+            : 'PDOK heeft $exact van $_verifiedProgress adressen exact bevestigd.',
+      );
     }
   }
 
@@ -602,8 +616,7 @@ class _RouteHomeState extends State<RouteHome> {
     setState(() => _loading = true);
     try {
       final result = await _validator.check(s);
-      await _setStop(result);
-      _notice(result.checkMessage);
+      if (await _setStop(result)) _notice(result.checkMessage);
     } finally {
       if (mounted) setState(() => _loading = false);
     }

@@ -1,5 +1,11 @@
 # Wijzigingen
 
+## 2.1.2+13
+
+- PDOK zoekt op postcode én huisnummer. Een lange resultatenlijst leidde eerder al vóór de adresvergelijking tot de melding 'Te veel mogelijke matches'. De app verwerkt nu ook volgende pagina’s met toevoegingen.
+- Het overzicht onderscheidt openstaande controles, exacte en handmatige bevestigingen, een storing en afwijkingen bij een adres. Een onderbroken controle laat zien waar die is gestopt.
+- Nieuwe tests simuleren een bestaande route met 51 waarschuwingen, meerdere pagina’s, een verbroken verbinding en het hervatten van de controle.
+
 ## 2.1.1+12
 
 - De app en widgettests gebruiken het officiële pakket `material_ui` voor Flutter 3.50.4. De strikte analyse blijft actief.

@@ -111,7 +111,7 @@ extension _RouteCards on _RouteHomeState {
                 'Dozen',
                 '$_boxTotal${_missingBoxes > 0 ? ' (+$_missingBoxes ?)' : ''}',
               ),
-              _metric('Adrescheck nodig', '$_needReview'),
+              _metric('Nog te bevestigen', '$_needReview'),
             ],
           ),
           if (_expectedStops != null || _expectedBoxes != null) ...[
@@ -136,34 +136,68 @@ extension _RouteCards on _RouteHomeState {
               ),
             ),
           ],
-          if (_needReview > 0) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _verifyAll,
-              icon: const Icon(Icons.verified_user_outlined),
-              label: const Text('Controleer via PDOK'),
-            ),
-            Row(
-              children: [
-                const Icon(
-                  Icons.warning_amber,
-                  color: Colors.deepOrange,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '$_needReview adressen nog niet exact gevalideerd/handmatig bevestigd.',
-                    style: const TextStyle(color: Colors.deepOrange),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          if (_remaining.isNotEmpty) _addressSummary(),
         ],
       ),
     ),
   );
+
+  Widget _addressSummary() {
+    final open = _remaining;
+    int count(AddressCheck status) =>
+        open.where((s) => s.check == status).length;
+    final verified = count(AddressCheck.verified);
+    final manual = count(AddressCheck.manuallyConfirmed);
+    final pending = count(AddressCheck.unchecked);
+    final offline = count(AddressCheck.offline);
+    final review = open.length - verified - manual - pending - offline;
+    final canCheck = open.any(
+      (s) => !s.isReady && !s.checkMessage.startsWith('OCR:'),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Divider(height: 24),
+        Text(
+          'Adrescontrole van openstaande stops',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        const SizedBox(height: 4),
+        if (open.length > review)
+          Text(
+            [
+              if (verified > 0) '$verified exact bevestigd door PDOK',
+              if (manual > 0) '$manual zelf bevestigd',
+              if (pending > 0) '$pending nog niet gecontroleerd',
+              if (offline > 0)
+                '$offline zonder resultaat (PDOK niet bereikbaar)',
+            ].join(' · '),
+          ),
+        if (review > 0)
+          Text(
+            [
+              for (final entry in const {
+                AddressCheck.ambiguous: 'met meerdere mogelijkheden',
+                AddressCheck.baseOnly: 'met onbevestigde toevoeging',
+                AddressCheck.mismatch: 'zonder adresmatch',
+                AddressCheck.warning: 'nader te bekijken',
+              }.entries)
+                if (count(entry.key) > 0) '${count(entry.key)} ${entry.value}',
+            ].join(' · '),
+            style: const TextStyle(color: Colors.deepOrange),
+          ),
+        if (canCheck) ...[
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: _busy ? null : _verifyAll,
+            icon: const Icon(Icons.verified_user_outlined),
+            label: const Text('Controleer via PDOK'),
+          ),
+        ] else if (review > 0)
+          const Text('Corrigeer eerst de gemarkeerde scanregels.'),
+      ],
+    );
+  }
 
   Widget _metric(String title, String value) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../models/stop.dart';
 
 class StopTile extends StatelessWidget {
@@ -17,6 +18,9 @@ class StopTile extends StatelessWidget {
     final skipped = s.state == StopState.skipped;
     final good = s.check == AddressCheck.verified;
     final manual = s.check == AddressCheck.manuallyConfirmed;
+    final pending = s.check == AddressCheck.unchecked;
+    final offline = s.check == AddressCheck.offline;
+    final neutral = Theme.of(context).colorScheme.onSurfaceVariant;
     final subtitle =
         '${s.time.isEmpty ? '' : '${s.time} • '}${s.boxes ?? '?'} doos/dozen'
         '${s.note.isNotEmpty ? ' • ${s.note}' : ''}'
@@ -64,11 +68,15 @@ class StopTile extends StatelessWidget {
                       ? Icons.verified
                       : manual
                       ? Icons.fact_check_outlined
+                      : pending
+                      ? Icons.schedule
+                      : offline
+                      ? Icons.cloud_off_outlined
                       : Icons.warning_amber,
                   color: good
                       ? Colors.green
-                      : manual
-                      ? Colors.blueGrey
+                      : manual || pending || offline
+                      ? neutral
                       : Colors.deepOrange,
                   size: 16,
                 ),
@@ -90,8 +98,8 @@ class StopTile extends StatelessWidget {
                       fontSize: 11,
                       color: good
                           ? Theme.of(context).colorScheme.primary
-                          : manual
-                          ? Colors.blueGrey
+                          : manual || pending || offline
+                          ? neutral
                           : Colors.deepOrange,
                     ),
                   ),

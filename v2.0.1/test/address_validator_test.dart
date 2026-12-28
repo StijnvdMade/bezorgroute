@@ -54,10 +54,124 @@ DeliveryStop stop(
 );
 
 void main() {
+  test('PDOK zoekt op beide velden en stuurt geen instructies mee', () async {
+    late Uri sent;
+    final service = AddressValidator(
+      client: MockClient((request) async {
+        sent = request.url;
+        final exact =
+            request.url.queryParameters['q'] ==
+            'postcode:1234ZZ AND huisnummer:12';
+        return http.Response(
+          jsonEncode({
+            'response': {
+              'numFound': exact ? 1 : 30000,
+              'numFoundExact': true,
+              'start': 0,
+              'docs': [address('Testweg', '1234ZZ', 12, suffix: 'X')],
+            },
+          }),
+          200,
+        );
+      }),
+    );
+    final checked = await service.check(
+      stop('Testweg', '12', '1234zz', addition: 'X', note: 'achterom'),
+    );
+    expect(checked.check, AddressCheck.verified);
+    expect(sent.host, 'api.pdok.nl');
+    expect(sent.queryParameters['fq'], 'type:adres');
+    expect(sent.queryParameters['rows'], '50');
+    expect(sent.queryParameters['start'], '0');
+    expect(sent.toString(), isNot(contains('achterom')));
+    expect(sent.toString(), isNot(contains('Testweg')));
+    expect(checked.note, 'achterom');
+  });
+
+  test('Ook een toevoeging op de tweede PDOK-pagina wordt gevonden', () async {
+    final offsets = <int>[];
+    final docs = [
+      for (var n = 1; n <= 51; n++)
+        address('Testweg', '1234ZZ', 12, suffix: '$n'),
+    ];
+    final service = AddressValidator(
+      client: MockClient((request) async {
+        final start = int.parse(request.url.queryParameters['start']!);
+        offsets.add(start);
+        return http.Response(
+          jsonEncode({
+            'response': {
+              'numFound': docs.length,
+              'numFoundExact': true,
+              'start': start,
+              'docs': docs.skip(start).take(50).toList(),
+            },
+          }),
+          200,
+        );
+      }),
+    );
+    final result = await service.check(
+      stop('Testweg', '12', '1234ZZ', addition: '-51'),
+    );
+    expect(offsets, [0, 50]);
+    expect(result.check, AddressCheck.verified);
+    expect(result.addition, '-51');
+  });
+
+  test('Herhaalde pagina bevestigt geen onvolledig resultaat', () async {
+    var requests = 0;
+    final service = AddressValidator(
+      client: MockClient((_) async {
+        requests++;
+        return http.Response(
+          jsonEncode({
+            'response': {
+              'numFound': 2,
+              'start': 0,
+              'docs': [address('Testweg', '1234ZZ', 12)],
+            },
+          }),
+          200,
+        );
+      }),
+    );
+    final result = await service.check(stop('Testweg', '12', '1234ZZ'));
+    expect(requests, 2);
+    expect(result.check, AddressCheck.warning);
+    expect(result.hasCoordinates, isFalse);
+    expect(result.isReady, isFalse);
+  });
+
+  test('Een tweede locatie op een volgende pagina voorkomt groen', () async {
+    final service = AddressValidator(
+      client: MockClient((request) async {
+        final start = int.parse(request.url.queryParameters['start']!);
+        return http.Response(
+          jsonEncode({
+            'response': {
+              'numFound': 2,
+              'start': start,
+              'docs': [
+                {
+                  ...address('Testweg', '1234ZZ', 12),
+                  if (start > 0) 'centroide_ll': 'POINT(4.80 52.38)',
+                },
+              ],
+            },
+          }),
+          200,
+        );
+      }),
+    );
+    final result = await service.check(stop('Testweg', '12', '1234ZZ'));
+    expect(result.check, AddressCheck.ambiguous);
+    expect(result.hasCoordinates, isFalse);
+  });
+
   test('basishuisnummer zonder toevoeging wordt exact bevestigd', () async {
-    final result = await validator([
-      address('Hoofdweg', '1055AB', 690),
-    ]).check(stop('Hoofdweg', '690', '1055AB'));
+    final result = await validator([address('Hoofdweg', '1055AB', 690)])
+        .check(stop('Hoofdweg', '690', '1055AB'));
     expect(result.check, AddressCheck.verified);
     expect(result.hasCoordinates, true);
   });
@@ -100,9 +214,8 @@ void main() {
   test(
     'foutieve straat bij bestaande postcode krijgt specifieke melding',
     () async {
-      final result = await validator([
-        address('Echte Straat', '1053AR', 46),
-      ]).check(stop('Onjuiste Straat', '46', '1053AR'));
+      final result = await validator([address('Echte Straat', '1053AR', 46)])
+          .check(stop('Onjuiste Straat', '46', '1053AR'));
       expect(result.check, AddressCheck.mismatch);
       expect(result.checkMessage, contains('straat/plaats'));
     },

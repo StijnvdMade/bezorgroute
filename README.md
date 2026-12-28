@@ -1,4 +1,4 @@
-# BezorgRoute 2.1.1
+# BezorgRoute 2.1.2
 
 BezorgRoute zet een papieren bezorglijst om in opeenvolgende groepen voor Google Maps. De app bewaart stops en voortgang lokaal. Je hebt geen account of betaalde dienst nodig. Gebruik de app uitsluitend als je geparkeerd staat.
 
@@ -15,8 +15,14 @@ BezorgRoute zet een papieren bezorglijst om in opeenvolgende groepen voor Google
 
 3. Corrigeer aandachtspunten en controleer de volgorde. Als twee foto's voor hetzelfde nummer verschillende adressen of aantallen tonen, corrigeer dan de laatste foto of verwijder die scan. Twee stopnummers op hetzelfde adres blijven afzonderlijke leveringen.
 4. Vul alleen onafhankelijk bekende aantallen in. Tel de hub apart. Laat onbekende totalen leeg. Een afgesneden laatste pagina kan een reeks zonder gaten opleveren.
-5. Kies **Controleer via PDOK** om postcode en huisnummer online te vergelijken. Bij twijfel controleer je de oorspronkelijke regel en het pakket. Je kunt een adres offline zelf bevestigen. Wijzigen maakt verificatie en coördinaten ongeldig.
+5. Kies **Controleer via PDOK** en bevestig met **Controleren**. Pas dan vraagt de app per openstaande bezorgstop de combinatie van postcode en huisnummer op. Bij twijfel controleer je de oorspronkelijke regel en het pakket. Je kunt een adres offline zelf bevestigen. Wijzigen maakt verificatie en coördinaten ongeldig.
 6. Stel de groepsgrootte in. Google Maps krijgt maximaal negen tussenstops en één eindbestemming. Controleer het aantal én de volgorde in Maps voordat je vertrekt. Open bij twijfel alleen de eerstvolgende bestemming. Android Auto gebruikt de navigatie van de Maps-app.
+
+## Adressen opnieuw controleren
+
+Staan er na een eerdere controle veel meldingen over meerdere mogelijkheden? Open in versie 2.1.2 de bestaande route en kies opnieuw **Controleer via PDOK**. Je hoeft de lijst niet opnieuw te importeren. De app toont afzonderlijk welke openstaande stops nog niet gecontroleerd zijn, welke bevestigd zijn en waar een toevoeging, adres of scan aandacht vraagt.
+
+Bij een verbindingsfout stopt de controle. Eerdere resultaten blijven bewaard. Probeer dezelfde knop opnieuw zodra je verbinding hebt. De groepscontrole slaat al bevestigde stops, afgeleverde of overgeslagen stops en de hub over. Corrigeer tegenstrijdige scanregels eerst. Via **⋮ → Opnieuw PDOK controleren** kun je één bezorgadres opnieuw opvragen.
 
 ## Voortgang en privacy
 

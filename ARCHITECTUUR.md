@@ -26,6 +26,12 @@ De app start in `v2.0.1/lib/main.dart`. Het hoofdscherm in `route_home.dart` bew
 - Alleen een exacte PDOK-match kan coördinaten opleveren. Andere uitkomsten zijn onbevestigde toevoeging, meerdere mogelijkheden, afwijkend adres, onbereikbaar en nog niet gecontroleerd. Zelf bevestigen behoudt de adresgegevens. De chauffeur ziet de toevoeging en notitie ook bij navigatie op coördinaten.
 - Google Maps krijgt een URL met maximaal 2.048 tekens, negen tussenstops en één eindbestemming. De Android Intent richt zich op `com.google.android.apps.maps`. Bij kopiëren geldt de conservatieve mobiele browsergrens van drie tussenstops. Controleer in Maps welke punten zijn overgenomen. De app krijgt geen terugmelding over iedere bestemming. Zie de [Maps URLs-documentatie](https://developers.google.com/maps/documentation/urls/get-started). De Apple Maps-provider gebruikt [Unified Map URLs](https://developer.apple.com/documentation/mapkit/unified-map-urls).
 
+## PDOK
+
+De vrije geocoder van de [PDOK Locatieserver](https://github.com/PDOK/locatieserver/wiki/API-Locatieserver) combineert losse zoektermen standaard met `OR`. De app geeft beide veldnamen mee met `AND` en filtert op `type:adres`. Alleen gevalideerde postcodes en huisnummers worden in de zoekopdracht opgenomen. Straat, plaats, toevoeging en verdieping worden lokaal vergeleken.
+
+De app vraagt maximaal 50 resultaten per pagina op. Een onvolledige, veranderende of te grote set (meer dan tien pagina’s) kan geen exacte bevestiging opleveren. De app bewaart elk resultaat afzonderlijk. De tests in `address_validator_test.dart` en `home_flow_test.dart` simuleren PDOK-antwoorden zonder gegevens te versturen.
+
 ## Lokale OCR
 
 ML Kit levert tekst en woordposities. De scanner schat de helling boven en onder op basis van lange gedetecteerde tekstregels. De tabelkoppen en de posities van tijden en cijfers geven de kolomgrenzen. De verticale afstand tussen betrouwbare stopnummers begrenst elke rij. Een afgeleid nummer blijft gemarkeerd. Bij een twijfelachtige meting vergelijkt de scanner vergrote overlappende stroken en gericht rechtgetrokken rijen. Een herlezing moet zelf het verwachte nummer, een tijd en precies één postcode opleveren. Tegenstrijdigheden vragen menselijke controle.
