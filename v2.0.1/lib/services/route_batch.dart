@@ -19,11 +19,21 @@ class RouteBatch {
   static List<DeliveryStop> next(
     List<DeliveryStop> stops,
     List<int> ids,
-    int limit,
-  ) {
+    int limit, {
+    DeliveryStop? returnHub,
+  }) {
     if (limit < 1) throw ArgumentError.value(limit);
     final current = active(stops, ids);
-    return (current.isEmpty ? openStops(stops) : current).take(limit).toList();
+    final open = openStops(stops);
+    final group = (current.isEmpty ? open : current).take(limit).toList();
+    if (returnHub == null || group.isEmpty || group.length != open.length) {
+      return group;
+    }
+    if (group.length < limit) return [...group, returnHub];
+    // Keep the last delivery and return journey together without exceeding
+    // the provider limit or changing a group already handed to Maps.
+    if (current.isEmpty && limit > 1) group.removeLast();
+    return group;
   }
 }
 

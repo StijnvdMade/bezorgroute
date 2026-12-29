@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'address_parts.dart';
 
 enum StopState { open, delivered, skipped }
@@ -55,6 +56,9 @@ class DeliveryStop {
 
   bool get isReady =>
       check == AddressCheck.verified || check == AddressCheck.manuallyConfirmed;
+  bool get scanConflict => checkMessage.startsWith('OCR:');
+  bool get canConfirm =>
+      !scanConflict && (isHub ? street.trim().isNotEmpty : hasBasicAddress);
   bool get hasCoordinates => latitude != null && longitude != null;
   bool get hasBasicAddress =>
       street.trim().isNotEmpty &&
@@ -72,6 +76,9 @@ class DeliveryStop {
 
   String get fullAddress {
     if (isHub) {
+      if (postcode.length == 6 && city.isNotEmpty && house.isNotEmpty) {
+        return '$street $housePart, ${postcode.substring(0, 4)} ${postcode.substring(4)} $city';
+      }
       return [
         '$street $housePart'.trim(),
         postcode,

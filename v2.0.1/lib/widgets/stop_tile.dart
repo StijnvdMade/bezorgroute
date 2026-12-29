@@ -11,8 +11,10 @@ class StopTile extends StatelessWidget {
     super.key,
     required this.busy,
     required this.onAction,
+    this.hubDestination,
   });
   final DeliveryStop s;
+  final DeliveryStop? hubDestination;
   final bool busy;
   final ValueChanged<String> onAction;
   @override
@@ -25,12 +27,17 @@ class StopTile extends StatelessWidget {
     final offline = s.check == AddressCheck.offline;
     final neutral = Theme.of(context).colorScheme.onSurfaceVariant;
     final message = checkText(context.language, s);
-    final subtitle = context.tr(
-      '${s.time.isEmpty ? '' : '${s.time} • '}${s.boxes ?? '?'} doos/dozen'
-          '${s.note.isNotEmpty ? ' • ${s.note}' : ''}'
-          '${s.isHub ? ' • HUB' : ''}',
-      '${s.time.isEmpty ? '' : '${s.time} • '}${s.boxes ?? '?'} boxes${s.note.isNotEmpty ? ' • ${s.note}' : ''}${s.isHub ? ' • HUB' : ''}',
-    );
+    final subtitle = s.isHub
+        ? [
+            s.time,
+            s.note,
+            if (hubDestination != null) hubDestination!.displayAddress,
+          ].where((v) => v.isNotEmpty).join(' • ')
+        : context.tr(
+            '${s.time.isEmpty ? '' : '${s.time} • '}${s.boxes ?? '?'} doos/dozen'
+                '${s.note.isNotEmpty ? ' • ${s.note}' : ''}',
+            '${s.time.isEmpty ? '' : '${s.time} • '}${s.boxes ?? '?'} boxes${s.note.isNotEmpty ? ' • ${s.note}' : ''}',
+          );
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
@@ -51,7 +58,7 @@ class StopTile extends StatelessWidget {
             ),
             Expanded(
               child: Text(
-                s.displayAddress,
+                hubDestination != null ? 'Hub Diemen' : s.displayAddress,
                 style: TextStyle(
                   decoration: delivered ? TextDecoration.lineThrough : null,
                   color: skipped ? Colors.grey : null,
@@ -66,64 +73,88 @@ class StopTile extends StatelessWidget {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(subtitle, style: const TextStyle(fontSize: 12)),
-            Row(
-              children: [
-                Icon(
-                  good
-                      ? Icons.verified
-                      : manual
-                      ? Icons.fact_check_outlined
-                      : pending
-                      ? Icons.schedule
-                      : offline
-                      ? Icons.cloud_off_outlined
-                      : Icons.warning_amber,
-                  color: good
-                      ? Colors.green
-                      : manual || pending || offline
-                      ? neutral
-                      : Colors.deepOrange,
-                  size: 16,
+            if (subtitle.isNotEmpty)
+              Text(subtitle, style: const TextStyle(fontSize: 12)),
+            if (hubDestination != null)
+              Text(
+                context.tr(
+                  'Eindbestemming · adres wijzigen',
+                  'Final destination · change address',
                 ),
-                const SizedBox(width: 3),
-                Expanded(
-                  child: Text(
-                    skipped
-                        ? context.tr(
-                            'Overgeslagen • $message',
-                            'Skipped • $message',
-                          )
-                        : good
-                        ? context.tr(
-                            'Exact PDOK-gecontroleerd',
-                            'Verified by PDOK',
-                          )
+                style: TextStyle(color: Theme.of(context).colorScheme.primary),
+              )
+            else
+              Row(
+                children: [
+                  Icon(
+                    good
+                        ? Icons.verified
                         : manual
-                        ? context.tr('Zelf gecontroleerd', 'Checked manually')
-                        : message.isEmpty
-                        ? context.tr(
-                            'Nog niet gecontroleerd',
-                            'Not checked yet',
-                          )
-                        : message,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: good
-                          ? Theme.of(context).colorScheme.primary
-                          : manual || pending || offline
-                          ? neutral
-                          : Colors.deepOrange,
+                        ? Icons.fact_check_outlined
+                        : pending
+                        ? Icons.schedule
+                        : offline
+                        ? Icons.cloud_off_outlined
+                        : Icons.warning_amber,
+                    color: good
+                        ? Colors.green
+                        : manual || pending || offline
+                        ? neutral
+                        : Colors.deepOrange,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 3),
+                  Expanded(
+                    child: Text(
+                      skipped
+                          ? context.tr(
+                              'Overgeslagen • $message',
+                              'Skipped • $message',
+                            )
+                          : good
+                          ? context.tr(
+                              'Exact PDOK-gecontroleerd',
+                              'Verified by PDOK',
+                            )
+                          : manual
+                          ? context.tr(
+                              'Zelf bevestigd · controleer in Maps',
+                              'Confirmed manually · check in Maps',
+                            )
+                          : message.isEmpty
+                          ? context.tr(
+                              'Nog niet gecontroleerd',
+                              'Not checked yet',
+                            )
+                          : message,
+                      maxLines: good || pending ? 2 : 5,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: good
+                            ? Theme.of(context).colorScheme.primary
+                            : manual || pending || offline
+                            ? neutral
+                            : Colors.deepOrange,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+            if (hubDestination == null &&
+                !s.isReady &&
+                !delivered &&
+                s.canConfirm)
+              TextButton.icon(
+                onPressed: busy ? null : () => onAction('manual'),
+                icon: const Icon(Icons.fact_check_outlined, size: 18),
+                label: Text(context.tr('Zelf bevestigen', 'Confirm manually')),
+              ),
           ],
         ),
-        onTap: busy ? null : () => onAction('edit'),
+        onTap: busy
+            ? null
+            : () => onAction(hubDestination == null ? 'edit' : 'hubSettings'),
         trailing: PopupMenuButton<String>(
           enabled: !busy,
           tooltip: context.tr(
@@ -136,31 +167,43 @@ class StopTile extends StatelessWidget {
               value: 'edit',
               child: Text(context.tr('Adres aanpassen', 'Edit address')),
             ),
-            PopupMenuItem(
-              value: 'check',
-              child: Text(
-                context.tr('Opnieuw PDOK controleren', 'Check again with PDOK'),
+            if (!s.isHub)
+              PopupMenuItem(
+                value: 'check',
+                child: Text(
+                  context.tr(
+                    'Opnieuw PDOK controleren',
+                    'Check again with PDOK',
+                  ),
+                ),
               ),
-            ),
-            PopupMenuItem(
-              value: 'manual',
-              child: Text(
-                context.tr('Zelf adres bevestigen', 'Confirm address manually'),
+            if (hubDestination == null && s.canConfirm && !s.isReady)
+              PopupMenuItem(
+                value: 'manual',
+                child: Text(
+                  context.tr(
+                    'Zelf adres bevestigen',
+                    'Confirm address manually',
+                  ),
+                ),
               ),
-            ),
-            PopupMenuDivider(),
-            PopupMenuItem(
-              value: 'deliver',
-              child: Text(context.tr('Afgeleverd', 'Delivered')),
-            ),
-            PopupMenuItem(
-              value: 'skip',
-              child: Text(context.tr('Overslaan', 'Skip')),
-            ),
-            PopupMenuItem(
-              value: 'open',
-              child: Text(context.tr('Terug naar openstaand', 'Mark pending')),
-            ),
+            if (!s.isHub) ...[
+              PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'deliver',
+                child: Text(context.tr('Afgeleverd', 'Delivered')),
+              ),
+              PopupMenuItem(
+                value: 'skip',
+                child: Text(context.tr('Overslaan', 'Skip')),
+              ),
+              PopupMenuItem(
+                value: 'open',
+                child: Text(
+                  context.tr('Terug naar openstaand', 'Mark pending'),
+                ),
+              ),
+            ],
             PopupMenuItem(
               value: 'navigate',
               child: Text(

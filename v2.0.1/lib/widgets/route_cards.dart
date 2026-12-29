@@ -85,9 +85,7 @@ extension _RouteCards on _RouteHomeState {
     final pending = count(AddressCheck.unchecked);
     final offline = count(AddressCheck.offline);
     final review = open.length - verified - manual - pending - offline;
-    final canCheck = open.any(
-      (s) => !s.isReady && !s.checkMessage.startsWith('OCR:'),
-    );
+    final canCheck = open.any((s) => !s.isReady && !s.scanConflict);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -141,20 +139,37 @@ extension _RouteCards on _RouteHomeState {
             ].join(' · '),
             style: const TextStyle(color: Colors.deepOrange),
           ),
-        if (canCheck) ...[
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: _busy ? null : _verifyAll,
-            icon: const Icon(Icons.verified_user_outlined),
-            label: Text(_t('Controleer via PDOK', 'Check with PDOK')),
+        if (open.any(
+          (s) =>
+              !s.isReady && s.check != AddressCheck.unchecked && s.canConfirm,
+        ))
+          Text(
+            _t(
+              'Klopt het adres op papier? Kies bij de stop Zelf bevestigen en controleer de bestemming in Maps.',
+              'Does the address match your sheet? Choose Confirm manually at the stop and check the destination in Maps.',
+            ),
           ),
-        ] else if (review > 0)
+        if (!canCheck && review > 0)
           Text(
             _t(
               'Corrigeer eerst de gemarkeerde scanregels.',
               'Correct the flagged scan rows first.',
             ),
           ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (canCheck)
+              FilledButton.icon(
+                onPressed: _busy ? null : _verifyAll,
+                icon: const Icon(Icons.verified_user_outlined),
+                label: Text(_t('Controleer via PDOK', 'Check with PDOK')),
+              ),
+            const PdokHelp(),
+          ],
+        ),
       ],
     );
   }
@@ -173,6 +188,11 @@ extension _RouteCards on _RouteHomeState {
   Widget _nextRouteCard() {
     final targets = _nextGroup;
     final bad = targets.where((s) => !s.isReady).toList();
+    final manual = targets
+        .where((s) => !s.isHub && s.check == AddressCheck.manuallyConfirmed)
+        .map((s) => s.number)
+        .join(', ');
+    final returnHub = _returnHub;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(17),
@@ -232,6 +252,22 @@ extension _RouteCards on _RouteHomeState {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               if (targets.first.note.isNotEmpty) Text(targets.first.note),
+              if (targets.last.isHub)
+                Text(
+                  'Hub Diemen · ${targets.last.displayAddress}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              if (manual.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _t(
+                      'Zelf bevestigd · $manual. Controleer deze bestemmingen in ${_provider.label} vóór vertrek.',
+                      'Confirmed manually · $manual. Check these destinations in ${_provider.label} before leaving.',
+                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
               if (targets.length > 1)
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
@@ -276,6 +312,8 @@ extension _RouteCards on _RouteHomeState {
                             'Kopieer ${targets.length} stops voor Apple Maps',
                             'Copy ${targets.length} stops for Apple Maps',
                           )
+                        : targets.length == 1
+                        ? 'Open 1 stop'
                         : 'Open ${targets.length} stops',
                   ),
                 ),
@@ -327,23 +365,43 @@ extension _RouteCards on _RouteHomeState {
                   ),
                 ),
             ],
-            if (_remaining.isEmpty &&
+            if (returnHub != null && !targets.any((s) => s.isHub)) ...[
+              const Divider(height: 24),
+              Text('Hub Diemen · ${returnHub.displayAddress}'),
+              if (_remaining.isEmpty)
+                FilledButton.icon(
+                  onPressed: _busy ? null : () => _launch([returnHub]),
+                  icon: const Icon(Icons.warehouse_outlined),
+                  label: Text(_t('Navigeer naar hub', 'Navigate to hub')),
+                )
+              else
+                Text(
+                  _batchSize == 1 || _activeGroup.length == _remaining.length
+                      ? _t(
+                          'Open de hub apart na de laatste bezorging.',
+                          'Open the hub separately after the last delivery.',
+                        )
+                      : _t(
+                          'Deze bestemming volgt in de laatste groep.',
+                          'This destination will be in the last group.',
+                        ),
+                ),
+            ] else if (_remaining.isEmpty &&
                 _includeHub &&
-                _stops.any((s) => s.isHub)) ...[
+                _stops.last.isHub) ...[
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: _busy
                     ? null
-                    : () => _launch([_stops.firstWhere((s) => s.isHub)]),
+                    : _stops.last.isReady
+                    ? () => _launch([_stops.last])
+                    : () => _manualApprove(_stops.last),
                 icon: const Icon(Icons.home_outlined),
-                label: Text(_t('Navigeer naar hub', 'Navigate to hub')),
-              ),
-              Text(
-                _t(
-                  'Bevestig het hubadres eerst handmatig.',
-                  'Confirm the hub address manually first.',
+                label: Text(
+                  _stops.last.isReady
+                      ? _t('Navigeer naar hub', 'Navigate to hub')
+                      : _t('Hubadres bevestigen', 'Confirm hub address'),
                 ),
-                style: TextStyle(fontSize: 12),
               ),
             ],
             Align(

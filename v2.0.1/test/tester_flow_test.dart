@@ -163,6 +163,7 @@ void main() {
       await tap(tester, 'Paste');
       await tap(tester, 'Read list');
       expect(find.text('3 delivery stops · 4 boxes'), findsOneWidget);
+      await tap(tester, 'Check with PDOK after import');
       await tap(tester, 'I checked every page and the totals');
       await tap(tester, 'Import');
       expect(store.data, hasLength(4));

@@ -6,6 +6,7 @@ import '../models/stop.dart';
 import 'dart:io';
 
 import 'maps_service.dart';
+import 'hub_diemen.dart';
 
 class RouteStorage {
   Database? _database;
@@ -150,6 +151,25 @@ class RoutePreferences {
 
   static Future<bool> includeHub() async => (await _p).getBool('hub') ?? false;
   static Future<void> setIncludeHub(bool v) async {
-    await (await _p).setBool('hub', v);
+    if (!await (await _p).setBool('hub', v)) {
+      throw StateError('Could not save hub preference.');
+    }
+  }
+
+  static Future<String> hubAddress() async =>
+      (await _p).getString('hub_address') ?? HubDiemen.defaultAddress;
+  static Future<void> setHubAddress(String value) async {
+    if (!HubDiemen.validAddress(value)) throw const FormatException();
+    if (!await (await _p).setString('hub_address', value.trim())) {
+      throw StateError('Could not save hub address.');
+    }
+  }
+
+  static Future<bool> autoPdok() async =>
+      (await _p).getBool('auto_pdok') ?? true;
+  static Future<void> setAutoPdok(bool enabled) async {
+    if (!await (await _p).setBool('auto_pdok', enabled)) {
+      throw StateError('Could not save PDOK preference.');
+    }
   }
 }

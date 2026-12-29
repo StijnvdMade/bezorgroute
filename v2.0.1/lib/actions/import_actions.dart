@@ -65,9 +65,18 @@ extension _ImportActions on _RouteHomeState {
     if (!await _ask(
           _t('Routekopie herstellen?', 'Restore route backup?'),
           _t(
-            '${backup.stops.length} regels, waarvan $done afgeleverd. De huidige route wordt vervangen. Controleer de adressen opnieuw.',
-            '${backup.stops.length} rows, $done delivered. This will replace your current route. Check the addresses again.',
-          ),
+                '${backup.stops.length} regels, waarvan $done afgeleverd. De huidige route wordt vervangen.',
+                '${backup.stops.length} rows, $done delivered. This will replace your current route.',
+              ) +
+              (_autoPdok
+                  ? _t(
+                      ' Na herstel gaan postcode en huisnummer van openstaande bezorgingen naar PDOK. Zet dit eventueel eerst uit in Route-instellingen.',
+                      ' After restoring, postcodes and house numbers of pending deliveries will be sent to PDOK. You can turn this off in Route settings first.',
+                    )
+                  : _t(
+                      ' Controleer de adressen opnieuw.',
+                      ' Check the addresses again.',
+                    )),
           confirm: _t('Herstellen', 'Restore'),
         ) ||
         !mounted) {
@@ -97,9 +106,11 @@ extension _ImportActions on _RouteHomeState {
           'Restore incomplete. Check your route and totals.',
         ),
       );
+      return;
     } finally {
       if (mounted) _update(() => _loading = false);
     }
+    if (mounted && _autoPdok) await _verifyAll(imported: backup.stops);
   }
 
   Future<void> _pasteText({bool append = false}) async {
@@ -228,24 +239,28 @@ extension _ImportActions on _RouteHomeState {
     bool append = false,
   }) async {
     if (!mounted) return;
+    late final List<DeliveryStop> imported;
     try {
       final reviewed = await reviewImport(
         context,
         report,
+        autoPdok: _autoPdok,
+        includeHub: _includeHub,
+        hubAddress: _hubAddress,
         pageCount: pageCount,
         existing: append ? _stops.map((s) => s.number).toSet() : const {},
         expectedStops: append ? _expectedStops : null,
         expectedBoxes: append ? _expectedBoxes : null,
       );
       if (reviewed == null || !mounted) return;
-      final (current, expectedStops, expectedBoxes) = reviewed;
-      _update(() => _loading = true);
+      final (current, expectedStops, expectedBoxes, autoPdok, includeHub) =
+          reviewed;
       if (append) {
         final existingNumbers = _stops.map((s) => s.number).toSet();
-        final added = current.stops
+        imported = current.stops
             .where((s) => !existingNumbers.contains(s.number))
             .toList();
-        if (added.isEmpty) {
+        if (imported.isEmpty) {
           _notice(
             _t(
               'Geen nieuwe stopnummers gevonden. De huidige route is ongewijzigd.',
@@ -257,24 +272,14 @@ extension _ImportActions on _RouteHomeState {
         if (!await _ask(
           _t('Route aanvullen?', 'Add to route?'),
           _t(
-            '${added.length} nieuwe stops toevoegen? De bestaande bezorgingen, '
+            '${imported.length} nieuwe stops toevoegen? De bestaande bezorgingen, '
                 'afgevinkte voortgang en adresvalidaties blijven behouden.',
-            'Add ${added.length} new stops? Your existing deliveries, progress and address checks will be kept.',
+            'Add ${imported.length} new stops? Your existing deliveries, progress and address checks will be kept.',
           ),
           confirm: _t('Voeg stops toe', 'Add stops'),
         )) {
           return;
         }
-        await RoutePreferences.setLaunchedIds([]);
-        await _storage.insertNewStops(added);
-        if (!mounted) return;
-        _update(() {
-          _launchedIds = [];
-          _stops = [..._stops, ...added]
-            ..sort((a, b) => a.number.compareTo(b.number));
-          _expectedStops = expectedStops;
-          _expectedBoxes = expectedBoxes;
-        });
       } else {
         if (_stops.isNotEmpty &&
             !await _ask(
@@ -287,25 +292,31 @@ extension _ImportActions on _RouteHomeState {
             )) {
           return;
         }
-        await RoutePreferences.setLaunchedIds([]);
-        await _storage.replace(current.stops);
-        if (!mounted) return;
-        _update(() {
-          _stops = [...current.stops];
-          _launchedIds = [];
-          _onlyOpen = true;
-          _expectedStops = expectedStops;
-          _expectedBoxes = expectedBoxes;
-        });
+        imported = current.stops;
       }
-      if (mounted) _update(() => _tab = 1);
+      if (!mounted) return;
+      _update(() => _loading = true);
+      await RoutePreferences.setLaunchedIds([]);
+      if (append) {
+        await _storage.insertNewStops(imported);
+      } else {
+        await _storage.replace(imported);
+      }
+      if (!mounted) return;
+      _update(() {
+        _stops = [if (append) ..._stops, ...imported]
+          ..sort((a, b) => a.number.compareTo(b.number));
+        _launchedIds = [];
+        if (!append) _onlyOpen = true;
+        _expectedStops = expectedStops;
+        _expectedBoxes = expectedBoxes;
+        _tab = 1;
+        _autoPdok = autoPdok;
+        _includeHub = includeHub;
+      });
+      await RoutePreferences.setAutoPdok(autoPdok);
+      await RoutePreferences.setIncludeHub(includeHub);
       await RoutePreferences.setExpectedTotals(expectedStops, expectedBoxes);
-      _notice(
-        _t(
-          'Route opgeslagen. Controleer de adressen via PDOK vóór navigeren.',
-          'Route saved. Check addresses with PDOK before navigating.',
-        ),
-      );
     } catch (_) {
       _notice(
         _t(
@@ -313,8 +324,20 @@ extension _ImportActions on _RouteHomeState {
           'Could not save the full route. Check the current list.',
         ),
       );
+      return;
     } finally {
       if (mounted) _update(() => _loading = false);
+    }
+    if (!mounted) return;
+    if (_autoPdok) {
+      await _verifyAll(imported: imported);
+    } else {
+      _notice(
+        _t(
+          'Route opgeslagen. Controleer de adressen vóór vertrek.',
+          'Route saved. Check the addresses before leaving.',
+        ),
+      );
     }
   }
 

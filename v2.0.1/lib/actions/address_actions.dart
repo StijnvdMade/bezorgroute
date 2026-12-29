@@ -1,12 +1,22 @@
 part of '../route_home.dart';
 
 extension _AddressActions on _RouteHomeState {
-  Future<void> _verifyAll() async {
+  Future<void> _verifyAll({List<DeliveryStop>? imported}) async {
     if (_busy) return;
-    final candidates = _remaining
-        .where((s) => !s.isReady && !s.checkMessage.startsWith('OCR:'))
-        .toList();
+    final candidates =
+        (imported == null ? _remaining : RouteBatch.openStops(imported))
+            .where((s) => !s.isReady && !s.scanConflict)
+            .toList();
     if (candidates.isEmpty) {
+      if (imported != null) {
+        _notice(
+          _t(
+            'Route opgeslagen. Geen nieuwe adressen voor PDOK.',
+            'Route saved. No new addresses to check with PDOK.',
+          ),
+        );
+        return;
+      }
       _notice(
         _needReview > 0
             ? _t(
@@ -20,17 +30,19 @@ extension _AddressActions on _RouteHomeState {
       );
       return;
     }
-    if (!await _ask(
+    // The import review already displayed the online lookup switch.
+    if (imported == null &&
+        !await _ask(
           _t('Adressen controleren via PDOK?', 'Check addresses with PDOK?'),
           _t(
             'Voor ${candidates.length} stops worden postcode en huisnummer via internet opgevraagd. Foto’s en notities blijven op dit toestel.',
             'Postcodes and house numbers for ${candidates.length} stops will be sent to PDOK online. Photos and notes stay on this device.',
           ),
           confirm: _t('Controleren', 'Check'),
-        ) ||
-        !mounted) {
+        )) {
       return;
     }
+    if (!mounted) return;
     _update(() {
       _verifying = true;
       _cancelVerification = false;
@@ -41,11 +53,8 @@ extension _AddressActions on _RouteHomeState {
     try {
       for (final stop in candidates) {
         if (_cancelVerification || !mounted) break;
-        final current = _stops
-            .where((s) => s.number == stop.number)
-            .firstOrNull;
-        if (current == null) continue;
-        final checked = await _validator.check(current);
+        final checked = await _validator.check(stop);
+        if (!mounted) return;
         if (!await _setStop(checked) || !mounted) return;
         if (checked.check == AddressCheck.verified) exact++;
         _update(() => _verifiedProgress++);
@@ -78,7 +87,7 @@ extension _AddressActions on _RouteHomeState {
   }
 
   Future<void> _verifyOne(DeliveryStop s) async {
-    if (s.checkMessage.startsWith('OCR:')) {
+    if (s.scanConflict) {
       _notice(
         _t(
           'Corrigeer deze stop eerst handmatig: twee OCR-pogingen spraken elkaar tegen.',
@@ -123,29 +132,30 @@ extension _AddressActions on _RouteHomeState {
   }
 
   Future<void> _manualApprove(DeliveryStop s) async {
-    if ((!s.isHub && !s.hasBasicAddress) ||
-        (s.isHub && s.street.trim().isEmpty)) {
+    if (_busy) return;
+    if (!s.canConfirm) {
       _notice(
         _t(
-          'Vul eerst het volledige adres in.',
-          'Enter the full address first.',
+          'Corrigeer eerst de scanregel of vul het volledige adres in.',
+          'Correct the scanned row or complete the address first.',
         ),
       );
       return;
     }
     final ok = await _ask(
       _t(
-        'Zelf controleren: stop ${s.number}',
-        'Check stop ${s.number} yourself',
+        'Adres van stop ${s.number} bevestigen?',
+        'Confirm the address for stop ${s.number}?',
       ),
       _t(
-        '${s.displayAddress}\n\nDit adres is NIET bevestigd door PDOK. Vergelijk de volledige straat, het huisnummer, de postcode en de plaats met je papieren lijst. '
-            'Je neemt zelf de verantwoordelijkheid voor de gekozen bestemming. Is alles correct?',
-        '${s.displayAddress}\n\nPDOK has not confirmed this address. Compare the full street name, house number, postcode and town with your paper list. You are responsible for the selected destination. Is everything correct?',
+        '${s.displayAddress}\n\nVergelijk dit adres met je papieren lijst. BezorgRoute stuurt het adres zoals het hier staat naar ${_provider.label}.\n\nControleer vóór vertrek of de kaart de juiste straat, het huisnummer, de toevoeging en de plaats toont. Maps kan een andere bestemming kiezen.',
+        '${s.displayAddress}\n\nCompare this address with your paper list. BezorgRoute will send it to ${_provider.label} as shown.\n\nBefore leaving, check the street, house number, suffix and town on the map. Maps may select a different destination.',
       ),
-      confirm: _t('Zelf gecontroleerd', 'I checked this address'),
+      confirm: _t('Adres klopt', 'Address is correct'),
     );
-    if (ok) {
+    if (!ok || !mounted) return;
+    _update(() => _loading = true);
+    try {
       await _setStop(
         s.copyWith(
           check: AddressCheck.manuallyConfirmed,
@@ -153,6 +163,8 @@ extension _AddressActions on _RouteHomeState {
           clearCoordinates: true,
         ),
       );
+    } finally {
+      if (mounted) _update(() => _loading = false);
     }
   }
 

@@ -283,9 +283,15 @@ extension _RouteView on _RouteHomeState {
     s,
     key: ValueKey(s.number),
     busy: _busy,
+    hubDestination: s.isHub && _stops.last.number == s.number
+        ? _returnHub
+        : null,
     onAction: (action) {
       if (_busy) return;
       switch (action) {
+        case 'hubSettings':
+          _showSettings();
+          break;
         case 'edit':
           _editStop(s);
           break;
@@ -305,7 +311,9 @@ extension _RouteView on _RouteHomeState {
           _updateStatus(s, StopState.open);
           break;
         case 'navigate':
-          _launch([s]);
+          _launch([
+            s.isHub && s.number == _stops.last.number ? _returnHub ?? s : s,
+          ]);
           break;
         case 'delete':
           _deleteStop(s);

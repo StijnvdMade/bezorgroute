@@ -1,8 +1,8 @@
-# BezorgRoute 2.2.0
+# BezorgRoute 2.3.0
 
 BezorgRoute zet een papieren bezorglijst om in opeenvolgende groepen voor Google Maps. De app bewaart stops en voortgang lokaal. Gebruik de app uitsluitend als je geparkeerd staat.
 
-**English** · Select **Instellingen → English**. Copy the prompt on **Home**, send it with your photos in ChatGPT and copy the code block back into **Paste text → Read list**. Review the list, import and choose **Check with PDOK**. Use **Continue route** to keep your progress. The **Quick tutorial** and links to updates are in **Settings**.
+**English** · Select **Instellingen → English**. Copy the prompt on **Home**, send it with your photos in ChatGPT and copy the code block back into **Paste text → Read list**. Review and import. PDOK checks addresses automatically unless you turn off **Check with PDOK after import**. For a correct address without a match, choose **Confirm manually** and check the destination in Maps. If the last row is Hub Diemen, enable **Return to Hub Diemen**. You can edit the hub address in **Settings → Route settings**.
 
 Ontwikkeld door [Stijn van der Made](https://www.linkedin.com/in/stijn-van-der-made) · [Updates op GitHub](https://github.com/StijnvdMade/bezorgroute/releases)
 
@@ -19,12 +19,22 @@ Ontwikkeld door [Stijn van der Made](https://www.linkedin.com/in/stijn-van-der-m
 
 3. Corrigeer aandachtspunten en controleer de volgorde. Als twee foto's voor hetzelfde nummer verschillende adressen of aantallen tonen, corrigeer dan de laatste foto of verwijder die scan. Twee stopnummers op hetzelfde adres blijven afzonderlijke leveringen.
 4. Vul alleen onafhankelijk bekende aantallen in. Tel de hub apart. Laat onbekende totalen leeg. Een afgesneden laatste pagina kan een reeks zonder gaten opleveren.
-5. Kies **Controleer via PDOK** en bevestig met **Controleren**. Pas dan vraagt de app per openstaande bezorgstop de combinatie van postcode en huisnummer op. Bij twijfel controleer je de oorspronkelijke regel en het pakket. Je kunt een adres offline zelf bevestigen. Wijzigen maakt verificatie en coördinaten ongeldig.
+5. Controleer de opties en bevestig de import. De app start standaard direct de adrescontrole. Zet **PDOK na import** uit voor offline gebruik. Eindigt je lijst met Hub Diemen, dan kun je **Terug naar Hub Diemen** aanzetten. De app onthoudt beide keuzes.
 6. Kies in **Rit** de volgende groep of één bestemming. Google Maps krijgt maximaal negen tussenstops en één eindbestemming. Controleer de volgorde in Maps voordat je vertrekt. Android Auto gebruikt de Maps-app.
 
 Onder **Instellingen → Route-instellingen** bepaal je de groepsgrootte en kun je GPS-coördinaten aanzetten voor exacte PDOK-matches. Vanaf 2.2.0 start iedereen met volledige adressen, inclusief toevoegingen. Je nieuwe keuze blijft bewaard. Onder **Instellingen** vind je ook de taalkeuze, de korte handleiding en de link naar updates.
 
-## Adressen opnieuw controleren
+## Terug naar Hub Diemen
+
+De laatste regel mag bijvoorbeeld `52 22:43 Hub Diemen` zijn. Met **Terug naar Hub Diemen** wordt de eindbestemming **Weesperstraat 124, 1112 AP Diemen**. Je kunt dit adres wijzigen of herstellen via **Instellingen → Route-instellingen → Terug naar de hub**. De originele regel blijft bewaard. Andere hubs en zelf ingevulde adressen krijgen nooit automatisch het adres van Diemen.
+
+De hub telt mee voor de limiet van Maps en blijft buiten de bezorg- en dozentotalen. Bij precies tien resterende bezorgingen en een groepsgrootte van tien krijg je eerst negen stops en dan de laatste bezorging met de hub. Bij één stop per groep open je na de laatste bezorging **Navigeer naar hub**. Die knop is ook beschikbaar als je de laatste groep al hebt afgevinkt.
+
+## Wat is PDOK?
+
+PDOK (Publieke Dienstverlening Op de Kaart) ontsluit officiële adresgegevens uit de Basisregistratie Adressen en Gebouwen (BAG). De app vraagt alleen postcode en huisnummer op. Je telefoon vergelijkt de resultaten met straat, plaats en toevoeging. Bij een extra pagina worden alleen nieuwe bezorgingen gecontroleerd. Bij herstel van een kopie geldt je instelling voor openstaande bezorgingen. Je kunt de controle tussentijds stoppen.
+
+Geen match terwijl het adres klopt? Vergelijk het met je papieren lijst en kies **Zelf bevestigen → Adres klopt** bij de stop. Maps ontvangt het volledige adres, ook als GPS-coördinaten zijn ingeschakeld. Controleer vóór vertrek of Maps de juiste straat, het huisnummer, de toevoeging en de plaats toont. Door het adres te wijzigen vervalt de eerdere bevestiging.
 
 Staan er na een eerdere controle veel meldingen over meerdere mogelijkheden? Open de bestaande route en kies opnieuw **Controleer via PDOK**. Je hoeft de lijst niet opnieuw te importeren. De app toont afzonderlijk welke openstaande stops nog niet gecontroleerd zijn, welke bevestigd zijn en waar een toevoeging, adres of scan aandacht vraagt.
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../language.dart';
+import 'pdok_help.dart';
 
 class TutorialPage extends StatelessWidget {
   const TutorialPage({super.key});
@@ -36,10 +37,23 @@ class TutorialPage extends StatelessWidget {
       ),
       (
         Icons.verified_user_outlined,
+        t('Wat is PDOK?', 'What is PDOK?'),
+        pdokExplanation(context),
+      ),
+      (
+        Icons.fact_check_outlined,
         t('Controleer de adressen', 'Verify addresses'),
         t(
-          'Kies in Rit voor Controleer via PDOK. Alleen postcode en huisnummer gaan naar PDOK. Tik op een stop om hem te corrigeren. Bevestig via het stopmenu alleen adressen die je zelf hebt gecontroleerd.',
-          'In Route, choose Check with PDOK. Only the postcode and house number go to PDOK. Tap a stop to edit it. Use the stop menu to confirm only addresses you have checked yourself.',
+          'De controle start na import. Zet PDOK na import uit voor offline gebruik. Tik op een stop om het adres te corrigeren. Klopt het toch? Kies Zelf bevestigen en controleer vóór vertrek de bestemming in Maps.',
+          'Checks start after import. Turn off Check with PDOK after import to work offline. Tap a stop to edit it. If the address is correct, select Confirm manually and check the destination in Maps before leaving.',
+        ),
+      ),
+      (
+        Icons.warehouse_outlined,
+        t('Terug naar de hub', 'Return to the hub'),
+        t(
+          'Staat Hub Diemen als laatste op papier? Zet Terug naar Hub Diemen aan bij import. Pas het adres zo nodig aan in Route-instellingen. De hub telt niet mee als bezorging.',
+          'Is Hub Diemen the last entry on the sheet? Enable Return to Hub Diemen during import. Edit the address in Route settings if needed. The hub is separate from delivery totals.',
         ),
       ),
       (

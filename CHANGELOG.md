@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 2.3.0+15
+
+- Automatische PDOK-controle na bevestigde import met een blijvende keuze voor offline gebruik. Bij aanvullen worden alleen nieuwe bezorgingen gecontroleerd.
+- Uitleg over PDOK in de rit, route-instellingen en handleiding. De knop **Zelf bevestigen** staat direct bij het adres. Een herinnering vóór vertrek helpt de juiste bestemming in Maps te controleren.
+- Optionele terugrit als de lijst eindigt met Hub Diemen. Het instelbare adres gaat als laatste bestemming naar Maps. De oorspronkelijke regel, voortgang en aantallen blijven behouden.
+- Nederlandse en Engelse bediening en tests voor import, herstel, uitval, handmatig bevestigen en volle routegroepen.
+
 ## 2.2.0+14
 
 - Startpagina voor import vanuit ChatGPT met Nederlandse en Engelse kopieerprompt, tekst plakken en een lokale scanner als alternatief.

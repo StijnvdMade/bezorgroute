@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/route_parser.dart';
 import '../services/multi_page_route.dart';
+import '../services/hub_diemen.dart';
+import 'pdok_help.dart';
 import 'modal_lifecycle.dart';
 
 Future<String?> editOcrText(BuildContext context, String raw) {
@@ -117,13 +119,16 @@ Future<String?> editOcrLine(
   );
 }
 
-typedef ImportResult = (ParseReport, int?, int?);
+typedef ImportResult = (ParseReport, int?, int?, bool, bool);
 
 Future<ImportResult?> reviewImport(
   BuildContext context,
   ParseReport report, {
   required int pageCount,
   required Set<int> existing,
+  required bool autoPdok,
+  required bool includeHub,
+  required String hubAddress,
   int? expectedStops,
   int? expectedBoxes,
 }) {
@@ -144,6 +149,7 @@ Future<ImportResult?> reviewImport(
           final uncertain = current.uncertainNumbers;
           final missing = current.missingNumbers;
           final repeated = current.repeatedAddresses;
+          final hasDiemen = HubDiemen.isLast(current.stops);
           final count = int.tryParse(fields[0].text.trim());
           final boxes = int.tryParse(fields[1].text.trim());
           final mismatch =
@@ -337,6 +343,37 @@ Future<ImportResult?> reviewImport(
                       ),
                       style: TextStyle(color: Theme.of(ctx).colorScheme.error),
                     ),
+                  const Divider(),
+                  PdokSwitch(
+                    value: autoPdok,
+                    onChanged: (v) => update(() => autoPdok = v),
+                  ),
+                  if (hasDiemen)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        context.tr(
+                          'Terug naar Hub Diemen',
+                          'Return to Hub Diemen',
+                        ),
+                      ),
+                      subtitle: Text(
+                        context.tr(
+                          'Na de laatste bezorging naar $hubAddress. Wijzig het adres in Route-instellingen.',
+                          'After the last delivery, return to $hubAddress. Change the address in Route settings.',
+                        ),
+                      ),
+                      value: includeHub,
+                      onChanged: (v) => update(() => includeHub = v),
+                    ),
+                  Text(
+                    context.tr(
+                      'De app onthoudt je keuze voor volgende ritten.',
+                      'Your selection is saved for future routes.',
+                    ),
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                  ),
+                  const Divider(),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
@@ -374,7 +411,12 @@ Future<ImportResult?> reviewImport(
                                 '${s.boxes ?? '?'} boxes',
                               ),
                             s.note,
-                            checkText(ctx.language, s),
+                            if (includeHub &&
+                                hasDiemen &&
+                                s == current.stops.last)
+                              hubAddress
+                            else
+                              checkText(ctx.language, s),
                           ].where((v) => v.isNotEmpty).join(' · '),
                         ),
                         trailing: Icon(
@@ -422,7 +464,7 @@ Future<ImportResult?> reviewImport(
                           );
                           return;
                         }
-                        close((current, count, boxes));
+                        close((current, count, boxes, autoPdok, includeHub));
                       },
                 child: Text(
                   mismatch

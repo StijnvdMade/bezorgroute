@@ -204,11 +204,13 @@ void main() {
     for (final field in tester.widgetList<TextField>(find.byType(TextField))) {
       expect(field.controller!.text, isEmpty);
     }
+    await tap('PDOK na import');
     await tap('Ik heb alle pagina’s en aantallen gecontroleerd');
     await tap('Importeren');
     expect(store.data.length, 2);
     expect(store.data.first.addition, 'HS');
     expect(store.data.first.check, AddressCheck.unchecked);
+    expect(await RoutePreferences.autoPdok(), isFalse);
     expect(await RoutePreferences.expectedStops(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();

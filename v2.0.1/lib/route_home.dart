@@ -8,6 +8,8 @@ import 'package:image_picker/image_picker.dart';
 import 'models/stop.dart';
 import 'language.dart';
 import 'services/import_prompt.dart';
+import 'services/hub_diemen.dart';
+import 'widgets/pdok_help.dart';
 import 'widgets/start_page.dart';
 import 'widgets/settings_page.dart';
 import 'widgets/tutorial_page.dart';
@@ -75,6 +77,10 @@ class _RouteHomeState extends State<RouteHome> {
   bool get _busy => _loading || _verifying || _loadFailed;
   bool _useCoordinates = false;
   bool _includeHub = false;
+  String _hubAddress = HubDiemen.defaultAddress;
+  bool _autoPdok = true;
+  DeliveryStop? get _returnHub =>
+      _includeHub ? HubDiemen.destination(_stops, _hubAddress) : null;
   int? _expectedStops;
   int? _expectedBoxes;
 
@@ -83,7 +89,7 @@ class _RouteHomeState extends State<RouteHome> {
   List<DeliveryStop> get _activeGroup =>
       RouteBatch.active(_stops, _launchedIds);
   List<DeliveryStop> get _nextGroup =>
-      RouteBatch.next(_stops, _launchedIds, _batchSize);
+      RouteBatch.next(_stops, _launchedIds, _batchSize, returnHub: _returnHub);
   int get _delivered =>
       _deliveries.where((s) => s.state == StopState.delivered).length;
   int get _skipped =>
@@ -153,6 +159,8 @@ class _RouteHomeState extends State<RouteHome> {
       final launched = await RoutePreferences.launchedIds();
       final coords = await RoutePreferences.navigateWithCoordinates();
       final hub = await RoutePreferences.includeHub();
+      final hubAddress = await RoutePreferences.hubAddress();
+      final autoPdok = await RoutePreferences.autoPdok();
       final expectedStops = await RoutePreferences.expectedStops();
       final expectedBoxes = await RoutePreferences.expectedBoxes();
       if (!mounted) return;
@@ -165,6 +173,8 @@ class _RouteHomeState extends State<RouteHome> {
         _launchedIds = launched;
         _useCoordinates = coords;
         _includeHub = hub;
+        _hubAddress = hubAddress;
+        _autoPdok = autoPdok;
         _expectedStops = expectedStops;
         _expectedBoxes = expectedBoxes;
       });
@@ -306,40 +316,44 @@ class _RouteHomeState extends State<RouteHome> {
 
   Future<void> _showSettings() async {
     final settings = await editSettings(context, (
-      _provider,
-      _batchSize,
-      _useCoordinates,
-      _includeHub,
-      _expectedStops,
-      _expectedBoxes,
+      provider: _provider,
+      size: _batchSize,
+      coords: _useCoordinates,
+      hub: _includeHub,
+      hubAddress: _hubAddress,
+      autoPdok: _autoPdok,
+      expectedStops: _expectedStops,
+      expectedBoxes: _expectedBoxes,
     ));
     if (settings == null || !mounted) return;
-    final (
-      savedProvider,
-      savedSize,
-      savedCoords,
-      savedHub,
-      totalStops,
-      totalBoxes,
-    ) = settings;
     setState(() => _loading = true);
     try {
-      await RoutePreferences.setExpectedTotals(totalStops, totalBoxes);
-      final resetGroup = savedProvider != _provider || savedSize != _batchSize;
+      await RoutePreferences.setExpectedTotals(
+        settings.expectedStops,
+        settings.expectedBoxes,
+      );
+      final resetGroup =
+          settings.provider != _provider || settings.size != _batchSize;
       if (resetGroup) await RoutePreferences.setLaunchedIds([]);
-      await RoutePreferences.setProvider(savedProvider);
-      await RoutePreferences.setBatchSize(savedProvider, savedSize);
-      await RoutePreferences.setNavigateWithCoordinates(savedCoords);
-      await RoutePreferences.setIncludeHub(savedHub);
+      await RoutePreferences.setProvider(settings.provider);
+      await RoutePreferences.setBatchSize(settings.provider, settings.size);
+      await RoutePreferences.setNavigateWithCoordinates(settings.coords);
+      if (settings.hub) {
+        await RoutePreferences.setHubAddress(settings.hubAddress);
+      }
+      await RoutePreferences.setIncludeHub(settings.hub);
+      await RoutePreferences.setAutoPdok(settings.autoPdok);
       if (!mounted) return;
       setState(() {
         if (resetGroup) _launchedIds = [];
-        _provider = savedProvider;
-        _batchSize = savedSize;
-        _useCoordinates = savedCoords;
-        _includeHub = savedHub;
-        _expectedStops = totalStops;
-        _expectedBoxes = totalBoxes;
+        _provider = settings.provider;
+        _batchSize = settings.size;
+        _useCoordinates = settings.coords;
+        _includeHub = settings.hub;
+        _hubAddress = settings.hubAddress;
+        _autoPdok = settings.autoPdok;
+        _expectedStops = settings.expectedStops;
+        _expectedBoxes = settings.expectedBoxes;
       });
     } catch (_) {
       _notice(

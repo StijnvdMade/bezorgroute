@@ -17,6 +17,7 @@ De app start in `v2.0.1/lib/main.dart`. Het hoofdscherm in `route_home.dart` bew
 | services/photo_ocr.dart, table_geometry.dart, ocr_table_parser.dart | Oriëntatie, regelhoeken, kolomgrenzen, rijafstand, alternatieve lezingen en controle op conflicten. |
 | services/multi_page_route.dart | Overlap per stopnummer vergelijken, echte conflicten blokkeren en bestaande stops intact laten. |
 | services/address_validator.dart | PDOK opvragen met postcode en huisnummer. Straat, plaats, nummer en toevoeging lokaal vergelijken. |
+| services/hub_diemen.dart | Herkennen van de laatste hubregel en valideren van het ingestelde retouradres zonder de bronregel te wijzigen. |
 | services/route_batch.dart | Volgorde, actieve groep, afronden en hervatten. |
 | services/maps_service.dart | Providerlimieten, URL-opbouw en expliciete Android Intent via MainActivity.kt. |
 | services/route_storage.dart | SQLite voor route en voortgang, SharedPreferences voor voorkeuren, totalen en geopende groep. |
@@ -26,11 +27,13 @@ De app start in `v2.0.1/lib/main.dart`. Het hoofdscherm in `route_home.dart` bew
 
 - Het gedrukte stopnummer bepaalt de volgorde. Nummers 1–250 zijn ondersteund. Een ontbrekend nummer is een aanleiding om de lijst na te kijken. Het hoogste nummer is geen onafhankelijk vastgesteld totaal. Een identiek adres met twee nummers blijft twee leveringen.
 - De database heet `bezorgroute_v1.db`. Stopnummer is de primaire sleutel. Nieuwe pagina’s voegen alleen nieuwe rijen toe binnen één transactie. Een conflict draait de hele toevoeging terug. Losse instellingen en de database vormen geen gezamenlijke transactie. Vergelijk bij een onderbroken import ook de verwachte totalen.
-- Een groepsactie geldt uitsluitend voor de eerder geopende, nog openstaande stops. Nieuwe stops schuiven niet in een deels afgeronde groep. Als een eerdere stop weer opengaat, wordt de route opnieuw samengesteld. De hub is een losse bestemming.
+- Een groepsactie geldt uitsluitend voor de eerder geopende, nog openstaande bezorgstops. Nieuwe stops schuiven niet in een deels afgeronde groep. Als een eerdere stop weer opengaat, wordt de route opnieuw samengesteld. Bij ingeschakelde terugrit krijgt een afsluitende Hub Diemen voor weergave en navigatie het lokaal ingestelde adres. De database en export houden de originele hubregel. De hub gaat alleen mee in de laatste groep en valt buiten de afvinkbare nummers. Een volle nieuwe groep laat één bezorging over voor de terugrit. Bij groepsgrootte één of een al geopende volle groep blijft de afzonderlijke hubknop beschikbaar.
 - Alleen een exacte PDOK-match kan coördinaten opleveren. Andere uitkomsten zijn onbevestigde toevoeging, meerdere mogelijkheden, afwijkend adres, onbereikbaar en nog niet gecontroleerd. Zelf bevestigen behoudt de adresgegevens. De chauffeur ziet de toevoeging en notitie ook bij navigatie op coördinaten.
 - Google Maps krijgt een URL met maximaal 2.048 tekens, negen tussenstops en één eindbestemming. De Android Intent richt zich op `com.google.android.apps.maps`. Bij kopiëren geldt de conservatieve mobiele browsergrens van drie tussenstops. Controleer in Maps welke punten zijn overgenomen. De app krijgt geen terugmelding over iedere bestemming. Zie de [Maps URLs-documentatie](https://developers.google.com/maps/documentation/urls/get-started). De Apple Maps-provider gebruikt [Unified Map URLs](https://developer.apple.com/documentation/mapkit/unified-map-urls).
 
 ## PDOK
+
+De importweergave toont vóór bevestiging welke gegevens worden opgevraagd. De controle begint pas na het opslaan en gebruikt de gedeelde controlelus voor tekst, scans en herstel. Bij aanvullen gaan alleen nieuwe rijen door die lus. Openen van de app start geen netwerkcontrole. De handmatige knop blijft beschikbaar bij een storing of offline import. Een handmatig bevestigd adres verliest eventuele coördinaten.
 
 De vrije geocoder van de [PDOK Locatieserver](https://github.com/PDOK/locatieserver/wiki/API-Locatieserver) combineert losse zoektermen standaard met `OR`. De app geeft beide veldnamen mee met `AND` en filtert op `type:adres`. Alleen gevalideerde postcodes en huisnummers worden in de zoekopdracht opgenomen. Straat, plaats, toevoeging en verdieping worden lokaal vergeleken.
 
