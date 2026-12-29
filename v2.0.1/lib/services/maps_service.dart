@@ -1,6 +1,8 @@
 import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../models/stop.dart';
 
 enum MapsProvider {
@@ -18,7 +20,7 @@ class MapsService {
   static Uri makeUrl(
     List<DeliveryStop> stops, {
     MapsProvider provider = MapsProvider.google,
-    bool useCoordinates = true,
+    bool useCoordinates = false,
   }) {
     if (stops.isEmpty || stops.length > provider.maxStops) {
       throw ArgumentError(
@@ -60,7 +62,7 @@ class MapsService {
   static Future<void> open(
     List<DeliveryStop> stops, {
     MapsProvider provider = MapsProvider.google,
-    bool useCoordinates = true,
+    bool useCoordinates = false,
   }) async {
     final uri = makeUrl(
       stops,

@@ -1,11 +1,15 @@
-# BezorgRoute 2.1.2
+# BezorgRoute 2.2.0
 
-BezorgRoute zet een papieren bezorglijst om in opeenvolgende groepen voor Google Maps. De app bewaart stops en voortgang lokaal. Je hebt geen account of betaalde dienst nodig. Gebruik de app uitsluitend als je geparkeerd staat.
+BezorgRoute zet een papieren bezorglijst om in opeenvolgende groepen voor Google Maps. De app bewaart stops en voortgang lokaal. Gebruik de app uitsluitend als je geparkeerd staat.
+
+**English** · Select **Instellingen → English**. Copy the prompt on **Home**, send it with your photos in ChatGPT and copy the code block back into **Paste text → Read list**. Review the list, import and choose **Check with PDOK**. Use **Continue route** to keep your progress. The **Quick tutorial** and links to updates are in **Settings**.
+
+Ontwikkeld door [Stijn van der Made](https://www.linkedin.com/in/stijn-van-der-made) · [Updates op GitHub](https://github.com/StijnvdMade/bezorgroute/releases)
 
 ## Een dienst voorbereiden
 
-1. Kies **Lijst scannen** voor camera of galerij. Fotografeer de hele tabel met STOP, TIME, ADDRESS en BOXES. Neem bij lange lijsten twee scherpe foto's met drie overlappende regels. Voeg ook de achterkant toe.
-2. Je kunt ook **Tekst plakken** kiezen. Gebruik één stop per regel. Voorbeeld met fictieve gegevens.
+1. Kies op **Start** voor **Prompt kopiëren**. Open ChatGPT, voeg scherpe foto’s van de hele tabel toe en stuur de prompt mee. Denk aan de achterkant. Dit kan met een gratis account binnen de beschikbare uploadlimiet. Je deelt de foto’s zelf met ChatGPT. BezorgRoute kopieert alleen de vaste prompt met fictieve voorbeelden.
+2. Kopieer het codeblok uit het antwoord. Kies **Tekst plakken → Plakken → Herkennen**. Je kunt ook zelf een tekstlijst invoeren of via **Andere importopties** de lokale scanner gebruiken. Voorbeeld met fictieve gegevens.
 
    ```text
    1 15:02 Fictiefpad 12 HS, 1234ZZ, Proefdorp 1
@@ -16,17 +20,19 @@ BezorgRoute zet een papieren bezorglijst om in opeenvolgende groepen voor Google
 3. Corrigeer aandachtspunten en controleer de volgorde. Als twee foto's voor hetzelfde nummer verschillende adressen of aantallen tonen, corrigeer dan de laatste foto of verwijder die scan. Twee stopnummers op hetzelfde adres blijven afzonderlijke leveringen.
 4. Vul alleen onafhankelijk bekende aantallen in. Tel de hub apart. Laat onbekende totalen leeg. Een afgesneden laatste pagina kan een reeks zonder gaten opleveren.
 5. Kies **Controleer via PDOK** en bevestig met **Controleren**. Pas dan vraagt de app per openstaande bezorgstop de combinatie van postcode en huisnummer op. Bij twijfel controleer je de oorspronkelijke regel en het pakket. Je kunt een adres offline zelf bevestigen. Wijzigen maakt verificatie en coördinaten ongeldig.
-6. Stel de groepsgrootte in. Google Maps krijgt maximaal negen tussenstops en één eindbestemming. Controleer het aantal én de volgorde in Maps voordat je vertrekt. Open bij twijfel alleen de eerstvolgende bestemming. Android Auto gebruikt de navigatie van de Maps-app.
+6. Kies in **Rit** de volgende groep of één bestemming. Google Maps krijgt maximaal negen tussenstops en één eindbestemming. Controleer de volgorde in Maps voordat je vertrekt. Android Auto gebruikt de Maps-app.
+
+Onder **Instellingen → Route-instellingen** bepaal je de groepsgrootte en kun je GPS-coördinaten aanzetten voor exacte PDOK-matches. Vanaf 2.2.0 start iedereen met volledige adressen, inclusief toevoegingen. Je nieuwe keuze blijft bewaard. Onder **Instellingen** vind je ook de taalkeuze, de korte handleiding en de link naar updates.
 
 ## Adressen opnieuw controleren
 
-Staan er na een eerdere controle veel meldingen over meerdere mogelijkheden? Open in versie 2.1.2 de bestaande route en kies opnieuw **Controleer via PDOK**. Je hoeft de lijst niet opnieuw te importeren. De app toont afzonderlijk welke openstaande stops nog niet gecontroleerd zijn, welke bevestigd zijn en waar een toevoeging, adres of scan aandacht vraagt.
+Staan er na een eerdere controle veel meldingen over meerdere mogelijkheden? Open de bestaande route en kies opnieuw **Controleer via PDOK**. Je hoeft de lijst niet opnieuw te importeren. De app toont afzonderlijk welke openstaande stops nog niet gecontroleerd zijn, welke bevestigd zijn en waar een toevoeging, adres of scan aandacht vraagt.
 
 Bij een verbindingsfout stopt de controle. Eerdere resultaten blijven bewaard. Probeer dezelfde knop opnieuw zodra je verbinding hebt. De groepscontrole slaat al bevestigde stops, afgeleverde of overgeslagen stops en de hub over. Corrigeer tegenstrijdige scanregels eerst. Via **⋮ → Opnieuw PDOK controleren** kun je één bezorgadres opnieuw opvragen.
 
 ## Voortgang en privacy
 
-Vink stops af, sla ze tijdelijk over of rond de expliciet geopende groep af. Schakel **Alleen openstaande stops** uit om eerdere stops terug te zetten. **Hervat vanaf stop** opent de gekozen stop en markeert eerdere, niet-overgeslagen bezorgingen pas na bevestiging als afgeleverd. **Extra pagina toevoegen** en **Aanvullen met tekst** behouden bestaande stops en stellen de volgende groep opnieuw samen.
+Vink stops af, sla ze tijdelijk over of rond de expliciet geopende groep af. Via **Start → Rit vervolgen** ga je zonder wijzigingen terug naar je bestaande rit. **Hervat vanaf stop** zet na bevestiging de gekozen stop en alle latere bezorgingen weer open, inclusief latere overgeslagen stops. Eerdere bezorgingen worden afgeleverd, eerder overgeslagen stops en de hub blijven ongewijzigd. De geopende groep vervalt. **Extra pagina toevoegen** en **Aanvullen met tekst** behouden bestaande stops en stellen de volgende groep opnieuw samen.
 
 - **Routelijst kopiëren** exporteert plakbare tekst zonder voortgang.
 - **Kopie met voortgang maken** bevat ook originele regels, afleverstatussen en verwachte aantallen. Plak de volledige kopie via **Tekst plakken** en bevestig het vervangen van de route. Adressen moeten opnieuw gecontroleerd worden.
@@ -40,7 +46,7 @@ Gebruik voor de OnePlus 11 en andere ARM64-toestellen vanaf Android 7 een ondert
 
 ## Windows en Git Bash
 
-Installeer Git, Flutter stable 3.50.4 met de meegeleverde Dart SDK, JDK 17 en Android Studio met Android SDK 36, platform-tools en command-line tools. Controleer met `flutter doctor -v` of Flutter de juiste Java- en SDK-paden gebruikt. Bekijk de licenties met `flutter doctor --android-licenses`. Het project bevat de native code. Je hoeft geen nieuw project te genereren.
+Installeer Git, Flutter stable 3.50.4 met de meegeleverde Dart SDK, JDK 21 en Android Studio met Android SDK 36, platform-tools en command-line tools. Controleer met `flutter doctor -v` of Flutter de juiste Java- en SDK-paden gebruikt. Bekijk de licenties met `flutter doctor --android-licenses`. Het project bevat de native code. Je hoeft geen nieuw project te genereren.
 
 Open Git Bash in de repositoryroot. De appmap heet om historische redenen `v2.0.1`.
 

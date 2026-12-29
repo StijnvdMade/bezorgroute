@@ -31,6 +31,12 @@ android {
         versionName = flutter.versionName
     }
 
+    buildTypes {
+        release {
+            proguardFiles("proguard-rules.pro")
+        }
+    }
+
     val signingPath = System.getenv("ANDROID_KEYSTORE_PATH")
     if (signingPath != null) {
         signingConfigs {

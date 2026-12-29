@@ -1,0 +1,119 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../language.dart';
+
+class TutorialPage extends StatelessWidget {
+  const TutorialPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tr;
+    final theme = Theme.of(context);
+    final steps = [
+      (
+        Icons.photo_camera_outlined,
+        t('Maak duidelijke foto’s', 'Take clear photos'),
+        t(
+          'Fotografeer alle kolommen en ook de achterkant. Houd overbodige gegevens buiten beeld.',
+          'Include every column and the back of the sheet. Keep unrelated details out of the picture.',
+        ),
+      ),
+      (
+        Icons.copy_rounded,
+        t('Gebruik de prompt', 'Use the prompt'),
+        t(
+          'Tik op Start op Prompt kopiëren. Voeg in ChatGPT de foto’s toe en plak de prompt. Een gratis account kan een uploadlimiet hebben. Via Andere importopties kun je ook lokaal scannen.',
+          'On Home, tap Copy prompt. Attach the photos in ChatGPT and paste the prompt. A free account may have upload limits. Other import options also lets you scan locally.',
+        ),
+      ),
+      (
+        Icons.content_paste_rounded,
+        t('Vergelijk met het papier', 'Check the paper list'),
+        t(
+          'Kopieer het codeblok. Kies Tekst plakken en dan Herkennen. Controleer volgorde, huisnummers, toevoegingen en dozen. Vul alleen bekende totalen in. Tel de hub apart en bevestig de import.',
+          'Copy the code block. Select Paste text, then Read list. Check the order, house numbers, suffixes and boxes. Enter only known totals. Count the hub separately and confirm the import.',
+        ),
+      ),
+      (
+        Icons.verified_user_outlined,
+        t('Controleer de adressen', 'Verify addresses'),
+        t(
+          'Kies in Rit voor Controleer via PDOK. Alleen postcode en huisnummer gaan naar PDOK. Tik op een stop om hem te corrigeren. Bevestig via het stopmenu alleen adressen die je zelf hebt gecontroleerd.',
+          'In Route, choose Check with PDOK. Only the postcode and house number go to PDOK. Tap a stop to edit it. Use the stop menu to confirm only addresses you have checked yourself.',
+        ),
+      ),
+      (
+        Icons.navigation_outlined,
+        t('Open Google Maps', 'Open Google Maps'),
+        t(
+          'Open de volgende groep of één stop. Controleer vóór vertrek of Maps alle adressen in de juiste volgorde toont. Android Auto gebruikt de Maps-app. Vink na aflevering zelf af.',
+          'Open the next group or one stop. Before leaving, check that Maps shows every address in order. Android Auto uses the Maps app. Mark each stop delivered yourself.',
+        ),
+      ),
+      (
+        Icons.restart_alt,
+        t('Ga verder waar je was', 'Pick up where you left off'),
+        t(
+          'Rit vervolgen bewaart de voortgang. Hervat vanaf stop zet die stop en alle latere bezorgingen weer open. Eerdere overgeslagen stops blijven overgeslagen.',
+          'Continue route preserves progress. Resume from stop reopens that stop and all later deliveries. Earlier skipped stops stay skipped.',
+        ),
+      ),
+    ];
+    return Scaffold(
+      appBar: AppBar(title: Text(t('Korte handleiding', 'Quick tutorial'))),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: ListView(
+              padding: const EdgeInsets.all(18),
+              children: [
+                Text(
+                  t(
+                    'Bedien de app alleen als je geparkeerd staat.',
+                    'Use the app only while parked.',
+                  ),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                for (final (index, step) in steps.indexed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CircleAvatar(child: Icon(step.$1)),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${index + 1}. ${step.$2}',
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(step.$3),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => Navigator.pop(context, true),
+                  icon: const Icon(Icons.home_outlined),
+                  label: Text(t('Naar start', 'Go home')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

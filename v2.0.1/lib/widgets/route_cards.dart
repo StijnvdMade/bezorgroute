@@ -1,94 +1,16 @@
 part of '../route_home.dart';
 
 extension _RouteCards on _RouteHomeState {
-  Widget _emptyCard() {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Card(
-            color: colors.primaryContainer,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(26),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.route_outlined,
-                    size: 44,
-                    color: colors.onPrimaryContainer,
-                  ),
-                  const SizedBox(height: 32),
-                  Text(
-                    'Nieuwe bezorgroute',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: colors.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Scan je lijst per pagina. Laat bij halve pagina’s drie regels overlappen.',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: colors.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: () => _scanPages(append: false),
-                    icon: const Icon(Icons.document_scanner_outlined),
-                    label: const Text('Lijst scannen'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.content_paste_outlined),
-                  title: const Text('Tekst plakken'),
-                  subtitle: const Text('Eén stop per regel'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _pasteText,
-                ),
-                const Divider(height: 1, indent: 56),
-                ListTile(
-                  leading: const Icon(Icons.add_location_alt_outlined),
-                  title: const Text('Losse stop toevoegen'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _addStop,
-                ),
-              ],
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.all(18),
-            child: Text(
-              'Foto’s worden op je telefoon gelezen. Je kiest zelf wanneer je adressen controleert via PDOK.',
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _summaryCard() => Card(
     child: Padding(
       padding: const EdgeInsets.all(17),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Voortgang', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            _t('Voortgang', 'Progress'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
@@ -104,32 +26,44 @@ extension _RouteCards on _RouteHomeState {
             spacing: 15,
             runSpacing: 8,
             children: [
-              _metric('Afgeleverd', '$_delivered / ${_deliveries.length}'),
-              _metric('Openstaand', '${_remaining.length}'),
-              _metric('Overgeslagen', '$_skipped'),
               _metric(
-                'Dozen',
+                _t('Afgeleverd', 'Delivered'),
+                '$_delivered / ${_deliveries.length}',
+              ),
+              _metric(_t('Openstaand', 'Pending'), '${_remaining.length}'),
+              _metric(_t('Overgeslagen', 'Skipped'), '$_skipped'),
+              _metric(
+                _t('Dozen', 'Boxes'),
                 '$_boxTotal${_missingBoxes > 0 ? ' (+$_missingBoxes ?)' : ''}',
               ),
-              _metric('Nog te bevestigen', '$_needReview'),
+              _metric(_t('Nog te bevestigen', 'To confirm'), '$_needReview'),
             ],
           ),
           if (_expectedStops != null || _expectedBoxes != null) ...[
             const SizedBox(height: 7),
             Text(
-              'Papieren lijst: ${_expectedStops ?? '?'} stops • ${_expectedBoxes ?? '?'} dozen',
+              _t(
+                'Papieren lijst: ${_expectedStops ?? '?'} stops • ${_expectedBoxes ?? '?'} dozen',
+                'Paper list · ${_expectedStops ?? '?'} stops • ${_expectedBoxes ?? '?'} boxes',
+              ),
               style: const TextStyle(fontSize: 12),
             ),
           ],
           const SizedBox(height: 8),
           if (_expectedStops == null || _expectedBoxes == null)
-            const Text(
-              'Aantallen nog niet volledig vergeleken met papier. Vul ze aan in Instellingen.',
+            Text(
+              _t(
+                'Aantallen nog niet volledig vergeleken met papier. Vul ze aan in Instellingen.',
+                'Some paper totals are missing. Enter them in Settings.',
+              ),
             ),
           if (_totalsMismatch) ...[
             const SizedBox(height: 7),
-            const Text(
-              'LET OP: lijsttotalen komen niet overeen. Corrigeer adressen/aantallen of pas de verwachte totalen aan in Instellingen.',
+            Text(
+              _t(
+                'LET OP: lijsttotalen komen niet overeen. Corrigeer adressen/aantallen of pas de verwachte totalen aan in Instellingen.',
+                'The totals do not match. Check addresses and counts or change the expected totals in Settings.',
+              ),
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: Colors.deepOrange,
@@ -159,28 +93,49 @@ extension _RouteCards on _RouteHomeState {
       children: [
         const Divider(height: 24),
         Text(
-          'Adrescontrole van openstaande stops',
+          _t(
+            'Adrescontrole van openstaande stops',
+            'Address checks for pending stops',
+          ),
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: 4),
         if (open.length > review)
           Text(
             [
-              if (verified > 0) '$verified exact bevestigd door PDOK',
-              if (manual > 0) '$manual zelf bevestigd',
-              if (pending > 0) '$pending nog niet gecontroleerd',
+              if (verified > 0)
+                _t(
+                  '$verified exact bevestigd door PDOK',
+                  '$verified confirmed by PDOK',
+                ),
+              if (manual > 0)
+                _t('$manual zelf bevestigd', '$manual checked manually'),
+              if (pending > 0)
+                _t('$pending nog niet gecontroleerd', '$pending unchecked'),
               if (offline > 0)
-                '$offline zonder resultaat (PDOK niet bereikbaar)',
+                _t(
+                  '$offline zonder resultaat (PDOK niet bereikbaar)',
+                  '$offline without a result (PDOK unavailable)',
+                ),
             ].join(' · '),
           ),
         if (review > 0)
           Text(
             [
-              for (final entry in const {
-                AddressCheck.ambiguous: 'met meerdere mogelijkheden',
-                AddressCheck.baseOnly: 'met onbevestigde toevoeging',
-                AddressCheck.mismatch: 'zonder adresmatch',
-                AddressCheck.warning: 'nader te bekijken',
+              for (final entry in {
+                AddressCheck.ambiguous: _t(
+                  'met meerdere mogelijkheden',
+                  'with multiple matches',
+                ),
+                AddressCheck.baseOnly: _t(
+                  'met onbevestigde toevoeging',
+                  'with an unconfirmed suffix',
+                ),
+                AddressCheck.mismatch: _t(
+                  'zonder adresmatch',
+                  'without an address match',
+                ),
+                AddressCheck.warning: _t('nader te bekijken', 'to review'),
               }.entries)
                 if (count(entry.key) > 0) '${count(entry.key)} ${entry.value}',
             ].join(' · '),
@@ -191,10 +146,15 @@ extension _RouteCards on _RouteHomeState {
           FilledButton.icon(
             onPressed: _busy ? null : _verifyAll,
             icon: const Icon(Icons.verified_user_outlined),
-            label: const Text('Controleer via PDOK'),
+            label: Text(_t('Controleer via PDOK', 'Check with PDOK')),
           ),
         ] else if (review > 0)
-          const Text('Corrigeer eerst de gemarkeerde scanregels.'),
+          Text(
+            _t(
+              'Corrigeer eerst de gemarkeerde scanregels.',
+              'Correct the flagged scan rows first.',
+            ),
+          ),
       ],
     );
   }
@@ -228,40 +188,56 @@ extension _RouteCards on _RouteHomeState {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    _activeGroup.isEmpty ? 'Volgende route' : 'Actieve route',
+                    _activeGroup.isEmpty
+                        ? _t('Volgende route', 'Next route')
+                        : _t('Actieve route', 'Active route'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Navigatie-instellingen',
+                  tooltip: _t('Navigatie-instellingen', 'Navigation settings'),
                   onPressed: _busy ? null : _showSettings,
                   icon: const Icon(Icons.tune),
                 ),
               ],
             ),
             Text(
-              '${_provider.label} • maximaal $_batchSize stops per groep',
+              _t(
+                '${_provider.label} • maximaal $_batchSize stops per groep',
+                '${_provider.label} • up to $_batchSize stops per group',
+              ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
             Text(
               targets.isEmpty
                   ? (_skipped == 0
-                        ? 'Alle bezorgstops zijn afgehandeld.'
-                        : 'Nog $_skipped overgeslagen. Toon alle stops om ze te heropenen.')
+                        ? _t(
+                            'Alle bezorgstops zijn afgehandeld.',
+                            'All deliveries have been completed.',
+                          )
+                        : _t(
+                            'Nog $_skipped overgeslagen. Toon alle stops om ze te heropenen.',
+                            '$_skipped skipped. Show all stops to reopen them.',
+                          ))
                   : '${targets.length} stops: ${targets.map((s) => s.number).join(', ')}',
             ),
             if (targets.isNotEmpty) ...[
               const SizedBox(height: 7),
               Text(
-                'Eerst: ${targets.first.displayAddress}',
+                _t(
+                  'Eerst: ${targets.first.displayAddress}',
+                  'First stop · ${targets.first.displayAddress}',
+                ),
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               if (targets.first.note.isNotEmpty) Text(targets.first.note),
               if (targets.length > 1)
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
-                  title: const Text('Bekijk alle bestemmingen'),
+                  title: Text(
+                    _t('Bekijk alle bestemmingen', 'View all destinations'),
+                  ),
                   children: targets
                       .map(
                         (s) => ListTile(
@@ -276,7 +252,10 @@ extension _RouteCards on _RouteHomeState {
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(
-                    'Eerst controleren: stop ${bad.map((s) => s.number).join(', ')}',
+                    _t(
+                      'Eerst controleren: stop ${bad.map((s) => s.number).join(', ')}',
+                      'Check these stops first · ${bad.map((s) => s.number).join(', ')}',
+                    ),
                     style: const TextStyle(
                       color: Colors.deepOrange,
                       fontWeight: FontWeight.bold,
@@ -293,7 +272,10 @@ extension _RouteCards on _RouteHomeState {
                   icon: const Icon(Icons.navigation),
                   label: Text(
                     _provider == MapsProvider.apple && Platform.isAndroid
-                        ? 'Kopieer ${targets.length} stops voor Apple Maps'
+                        ? _t(
+                            'Kopieer ${targets.length} stops voor Apple Maps',
+                            'Copy ${targets.length} stops for Apple Maps',
+                          )
                         : 'Open ${targets.length} stops',
                   ),
                 ),
@@ -308,12 +290,12 @@ extension _RouteCards on _RouteHomeState {
                           ? null
                           : () => _launch(targets, copyOnly: true),
                       icon: const Icon(Icons.link),
-                      label: const Text('Kopieer link'),
+                      label: Text(_t('Kopieer link', 'Copy link')),
                     ),
                   if (_activeGroup.isNotEmpty)
                     TextButton(
                       onPressed: _busy ? null : _clearActiveGroup,
-                      child: const Text('Nieuwe groep'),
+                      child: Text(_t('Nieuwe groep', 'New group')),
                     ),
                 ],
               ),
@@ -323,7 +305,12 @@ extension _RouteCards on _RouteHomeState {
                       ? null
                       : () => _launch([targets.first], trackBatch: true),
                   icon: const Icon(Icons.near_me_outlined),
-                  label: Text('Alleen stop ${targets.first.number} openen'),
+                  label: Text(
+                    _t(
+                      'Alleen stop ${targets.first.number} openen',
+                      'Open only stop ${targets.first.number}',
+                    ),
+                  ),
                 ),
               if (_activeGroup.isNotEmpty)
                 SizedBox(
@@ -331,7 +318,12 @@ extension _RouteCards on _RouteHomeState {
                   child: OutlinedButton.icon(
                     onPressed: _busy ? null : _completeGroup,
                     icon: const Icon(Icons.done_all),
-                    label: const Text('Geopende groep afgeleverd'),
+                    label: Text(
+                      _t(
+                        'Geopende groep afgeleverd',
+                        'Mark active group delivered',
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -344,10 +336,13 @@ extension _RouteCards on _RouteHomeState {
                     ? null
                     : () => _launch([_stops.firstWhere((s) => s.isHub)]),
                 icon: const Icon(Icons.home_outlined),
-                label: const Text('Navigeer naar hub'),
+                label: Text(_t('Navigeer naar hub', 'Navigate to hub')),
               ),
-              const Text(
-                'Bevestig het hubadres eerst handmatig.',
+              Text(
+                _t(
+                  'Bevestig het hubadres eerst handmatig.',
+                  'Confirm the hub address manually first.',
+                ),
                 style: TextStyle(fontSize: 12),
               ),
             ],
@@ -356,7 +351,7 @@ extension _RouteCards on _RouteHomeState {
               child: TextButton.icon(
                 onPressed: _busy ? null : _resumeFrom,
                 icon: const Icon(Icons.restart_alt),
-                label: const Text('Hervat vanaf stop…'),
+                label: Text(_t('Hervat vanaf stop…', 'Resume from stop…')),
               ),
             ),
           ],

@@ -1,4 +1,8 @@
+import '../language.dart';
+import 'validation_text.dart';
+
 import 'package:material_ui/material_ui.dart';
+
 import '../services/route_parser.dart';
 import '../services/multi_page_route.dart';
 import 'modal_lifecycle.dart';
@@ -9,15 +13,20 @@ Future<String?> editOcrText(BuildContext context, String raw) {
     builder: (_) => ModalForm<String>(
       initialValues: [raw],
       builder: (ctx, fields, close) => AlertDialog(
-        title: const Text('Herkende regels corrigeren'),
+        title: Text(
+          context.tr('Herkende regels corrigeren', 'Edit recognised lines'),
+        ),
         scrollable: true,
         content: SizedBox(
           width: 600,
           child: Column(
             children: [
-              const Text(
-                'Eén stop per regel: stopnummer, tijd, adres + postcode + plaats, aantal dozen. '
-                'Je kunt regels toevoegen of corrigeren. Niets wordt opgeslagen voordat je importeert.',
+              Text(
+                context.tr(
+                  'Eén stop per regel: stopnummer, tijd, adres + postcode + plaats, aantal dozen. '
+                      'Je kunt regels toevoegen of corrigeren. Niets wordt opgeslagen voordat je importeert.',
+                  'Enter one stop per line with the number, time, address, postcode, town and boxes. Add or correct lines here. Changes are saved on import.',
+                ),
                 style: TextStyle(fontSize: 12),
               ),
               const SizedBox(height: 10),
@@ -37,11 +46,11 @@ Future<String?> editOcrText(BuildContext context, String raw) {
         actions: [
           TextButton(
             onPressed: () => close(null),
-            child: const Text('Annuleren'),
+            child: Text(context.tr('Annuleren', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => close(fields.single.text),
-            child: const Text('Opnieuw verwerken'),
+            child: Text(context.tr('Opnieuw verwerken', 'Read again')),
           ),
         ],
       ),
@@ -52,14 +61,20 @@ Future<String?> editOcrText(BuildContext context, String raw) {
 Future<String?> editOcrLine(
   BuildContext context,
   String original, {
-  String title = 'Eén bezorgregel corrigeren',
+  String? title,
 }) {
   return showSettledDialog<String>(
     context: context,
     builder: (_) => ModalForm<String>(
       initialValues: [original],
       builder: (ctx, fields, close) => AlertDialog(
-        title: Text(title),
+        title: Text(
+          title ??
+              context.tr(
+                'Eén bezorgregel corrigeren',
+                'Edit one delivery line',
+              ),
+        ),
         scrollable: true,
         content: SizedBox(
           width: 500,
@@ -67,9 +82,12 @@ Future<String?> editOcrLine(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Gebruik: stopnummer tijd straat + huisnr, postcode, plaats, dozen. '
-                'De postcode en het stopnummer zijn belangrijk.',
+              Text(
+                context.tr(
+                  'Gebruik: stopnummer tijd straat + huisnr, postcode, plaats, dozen. '
+                      'De postcode en het stopnummer zijn belangrijk.',
+                  'Enter the stop number, time, street and house number, postcode, town and boxes. Check the postcode and stop number carefully.',
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -87,11 +105,11 @@ Future<String?> editOcrLine(
         actions: [
           TextButton(
             onPressed: () => close(null),
-            child: const Text('Annuleren'),
+            child: Text(context.tr('Annuleren', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => close(fields.single.text.trim()),
-            child: const Text('Regel opslaan'),
+            child: Text(context.tr('Regel opslaan', 'Save line')),
           ),
         ],
       ),
@@ -168,8 +186,10 @@ Future<ImportResult?> reviewImport(
                   MultiPageRoute.stopAsLine(row) !=
                       MultiPageRoute.stopAsLine(saved)) {
                 update(
-                  () => error =
-                      'Bestaande stop ${saved.number} kan alleen op het hoofdscherm worden gewijzigd.',
+                  () => error = context.tr(
+                    'Bestaande stop ${saved.number} kan alleen op het hoofdscherm worden gewijzigd.',
+                    'Edit existing stop ${saved.number} in the Route tab.',
+                  ),
                 );
                 return;
               }
@@ -185,7 +205,9 @@ Future<ImportResult?> reviewImport(
           return AlertDialog(
             insetPadding: const EdgeInsets.all(12),
             title: Text(
-              existing.isEmpty ? 'Controleer je lijst' : 'Route aanvullen',
+              existing.isEmpty
+                  ? context.tr('Controleer je lijst', 'Check your list')
+                  : context.tr('Route aanvullen', 'Add to route'),
             ),
             content: SizedBox(
               width: 560,
@@ -193,47 +215,85 @@ Future<ImportResult?> reviewImport(
               child: ListView(
                 children: [
                   Text(
-                    '${current.deliveryCount} bezorgstops · ${current.knownBoxes} dozen',
+                    context.tr(
+                      '${current.deliveryCount} bezorgstops · ${current.knownBoxes} dozen',
+                      '${current.deliveryCount} delivery stops · ${current.knownBoxes} boxes',
+                    ),
                     style: Theme.of(ctx).textTheme.titleMedium,
                   ),
                   Text(
-                    '${current.stops.where((s) => s.isHub).length} hub(s) apart · '
-                    '${current.unknownBoxes} zonder doosaantal',
+                    context.tr(
+                      '${current.stops.where((s) => s.isHub).length} hub(s) apart · '
+                          '${current.unknownBoxes} zonder doosaantal',
+                      'Separate hubs · ${current.stops.where((s) => s.isHub).length} · missing box counts · ${current.unknownBoxes}',
+                    ),
                   ),
                   if (pageCount > 0)
-                    Text('$pageCount foto’s. Controleer ook de achterkant.'),
+                    Text(
+                      context.tr(
+                        '$pageCount foto’s. Controleer ook de achterkant.',
+                        '$pageCount photos. Remember to check the back of the sheet.',
+                      ),
+                    ),
                   if (existing.isNotEmpty)
-                    const Text(
-                      'Bestaande stops blijven ongewijzigd. De navigatiegroep wordt opnieuw samengesteld.',
+                    Text(
+                      context.tr(
+                        'Bestaande stops blijven ongewijzigd. De navigatiegroep wordt opnieuw samengesteld.',
+                        'Existing stops will stay unchanged. A new navigation group will be created.',
+                      ),
                     ),
                   if (repeated.isNotEmpty)
                     Text(
-                      'Zelfde adres, aparte stops: ${repeated.join(', ')}. Beide blijven behouden.',
+                      context.tr(
+                        'Zelfde adres, aparte stops: ${repeated.join(', ')}. Beide blijven behouden.',
+                        'Same address, separate stops ${repeated.join(', ')}. All will be kept.',
+                      ),
                     ),
                   if (current.skippedLines)
-                    const Text(
-                      'Regels zonder nummer of adres. Corrigeer de tekst vóór import.',
+                    Text(
+                      context.tr(
+                        'Regels zonder nummer of adres. Corrigeer de tekst vóór import.',
+                        'Some lines have no number or address. Correct the text before importing.',
+                      ),
                     ),
                   if (current.duplicates)
-                    const Text(
-                      'Dubbele nummers. Corrigeer de tekst vóór import.',
+                    Text(
+                      context.tr(
+                        'Dubbele nummers. Corrigeer de tekst vóór import.',
+                        'Duplicate numbers. Correct the text before importing.',
+                      ),
                     ),
                   if (warnings.isNotEmpty)
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
-                      title: const Text('Bekijk aandachtspunten'),
+                      title: Text(
+                        context.tr('Bekijk aandachtspunten', 'Review issues'),
+                      ),
                       children: [
                         for (final w in warnings)
-                          ListTile(dense: true, title: Text(w)),
+                          ListTile(
+                            dense: true,
+                            title: Text(importWarning(ctx.language, w)),
+                          ),
                       ],
                     ),
                   OutlinedButton.icon(
                     onPressed: () => revise(),
                     icon: const Icon(Icons.edit_note),
-                    label: const Text('Lijst als tekst corrigeren'),
+                    label: Text(
+                      context.tr(
+                        'Lijst als tekst corrigeren',
+                        'Edit list as text',
+                      ),
+                    ),
                   ),
                   if (missing.isNotEmpty) ...[
-                    const Text('Ontbrekende nummers · tik om toe te voegen'),
+                    Text(
+                      context.tr(
+                        'Ontbrekende nummers · tik om toe te voegen',
+                        'Missing numbers · tap to add',
+                      ),
+                    ),
                     Wrap(
                       spacing: 5,
                       children: [
@@ -257,21 +317,33 @@ Future<ImportResult?> reviewImport(
                         }),
                         decoration: InputDecoration(
                           labelText: i == 0
-                              ? 'Stops op papier (zonder hub)'
-                              : 'Dozen op papier',
-                          helperText: 'Onbekend? Laat leeg.',
+                              ? context.tr(
+                                  'Stops op papier (zonder hub)',
+                                  'Stops on paper (excluding hub)',
+                                )
+                              : context.tr('Dozen op papier', 'Boxes on paper'),
+                          helperText: context.tr(
+                            'Onbekend? Laat leeg.',
+                            'Leave blank if unknown.',
+                          ),
                         ),
                       ),
                     ),
                   if (mismatch)
                     Text(
-                      'Controleer ontbrekende nummers of afwijkende aantallen. De route blijft gemarkeerd.',
+                      context.tr(
+                        'Controleer ontbrekende nummers of afwijkende aantallen. De route blijft gemarkeerd.',
+                        'Check missing numbers or inconsistent totals. The route will remain flagged.',
+                      ),
                       style: TextStyle(color: Theme.of(ctx).colorScheme.error),
                     ),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Ik heb alle pagina’s en aantallen gecontroleerd',
+                    title: Text(
+                      context.tr(
+                        'Ik heb alle pagina’s en aantallen gecontroleerd',
+                        'I checked every page and the totals',
+                      ),
                     ),
                     value: checked,
                     onChanged: (v) => update(() => checked = v ?? false),
@@ -280,7 +352,10 @@ Future<ImportResult?> reviewImport(
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(
-                        'Alleen aandachtspunten (${uncertain.length})',
+                        context.tr(
+                          'Alleen aandachtspunten (${uncertain.length})',
+                          'Only show issues (${uncertain.length})',
+                        ),
                       ),
                       value: filter,
                       onChanged: (v) => update(() => filter = v),
@@ -293,9 +368,13 @@ Future<ImportResult?> reviewImport(
                         subtitle: Text(
                           [
                             s.time,
-                            if (!s.isHub) '${s.boxes ?? '?'} dozen',
+                            if (!s.isHub)
+                              context.tr(
+                                '${s.boxes ?? '?'} dozen',
+                                '${s.boxes ?? '?'} boxes',
+                              ),
                             s.note,
-                            s.checkMessage,
+                            checkText(ctx.language, s),
                           ].where((v) => v.isNotEmpty).join(' · '),
                         ),
                         trailing: Icon(
@@ -321,7 +400,7 @@ Future<ImportResult?> reviewImport(
                 ),
               TextButton(
                 onPressed: () => close(null),
-                child: const Text('Annuleren'),
+                child: Text(context.tr('Annuleren', 'Cancel')),
               ),
               FilledButton(
                 onPressed:
@@ -336,15 +415,22 @@ Future<ImportResult?> reviewImport(
                             (fields[1].text.trim().isNotEmpty &&
                                 (boxes == null || boxes < 0))) {
                           update(
-                            () => error =
-                                'Controleer de totalen of laat ze leeg.',
+                            () => error = context.tr(
+                              'Controleer de totalen of laat ze leeg.',
+                              'Check the totals or leave them blank.',
+                            ),
                           );
                           return;
                         }
                         close((current, count, boxes));
                       },
                 child: Text(
-                  mismatch ? 'Met waarschuwing importeren' : 'Importeren',
+                  mismatch
+                      ? context.tr(
+                          'Met waarschuwing importeren',
+                          'Import with warning',
+                        )
+                      : context.tr('Importeren', 'Import'),
                 ),
               ),
             ],

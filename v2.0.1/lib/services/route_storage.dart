@@ -1,7 +1,10 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
+
 import '../models/stop.dart';
+
 import 'dart:io';
+
 import 'maps_service.dart';
 
 class RouteStorage {
@@ -109,10 +112,22 @@ class RoutePreferences {
     if (!ok) throw StateError('Groep kon niet worden opgeslagen.');
   }
 
+  static Future<String> languageCode() async =>
+      (await _p).getString('language') ?? 'nl';
+  static Future<void> setLanguageCode(String code) async {
+    if (!await (await _p).setString('language', code)) {
+      throw StateError('Language preference could not be saved.');
+    }
+  }
+
+  // The old 'coords' flag was also written when saving unrelated settings.
+  // Start with addresses until the driver explicitly opts in on this version.
   static Future<bool> navigateWithCoordinates() async =>
-      (await _p).getBool('coords') ?? true;
+      (await _p).getBool('navigate_by_coordinates') ?? false;
   static Future<void> setNavigateWithCoordinates(bool v) async {
-    await (await _p).setBool('coords', v);
+    if (!await (await _p).setBool('navigate_by_coordinates', v)) {
+      throw StateError('Navigation preference could not be saved.');
+    }
   }
 
   static Future<int?> expectedStops() async =>

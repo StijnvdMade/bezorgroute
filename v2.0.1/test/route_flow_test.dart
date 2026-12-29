@@ -41,9 +41,8 @@ void main() {
         expect(s.note, isEmpty);
         expect(s.sourceLine, line);
         expect(s.boxes, 2);
-        final destination = MapsService.makeUrl([
-          s,
-        ]).queryParameters['destination']!;
+        final destination = MapsService.makeUrl([s])
+            .queryParameters['destination']!;
         expect(destination, contains(raw.replaceAll(',', '')));
         final exported = MultiPageRoute.stopAsLine(s);
         expect(
@@ -91,24 +90,22 @@ void main() {
       }
       expect(seen, List.generate(n - 10, (i) => i + 11));
       expect(
-        RouteBatch.openStops(RouteProgress.resume(route, 9)).single.number,
-        9,
+        RouteBatch.openStops(RouteProgress.resume(route, 9))
+            .map((s) => s.number),
+        List.generate(n - 8, (i) => i + 9),
       );
     });
   }
 
-  test(
-    'Gelijke adressen blijven aparte leveringen. Dubbel nummer blokkeert.',
-    () {
-      final result = RouteParser.parse(
-        '${fixture(1, 1)}\n2 15:03 Fictiefpad 1, 1234ZZ, Proefdorp 1\n${fixture(2, 2)}',
-      );
-      expect(result.repeatedAddresses, {1, 2});
-      expect(result.deliveryCount, 2);
-      expect(result.duplicates, isTrue);
-      expect(MultiPageRoute.merge([result]).hasConflicts, isTrue);
-    },
-  );
+  test('Gelijke adressen blijven aparte leveringen. Dubbel nummer blokkeert.', () {
+    final result = RouteParser.parse(
+      '${fixture(1, 1)}\n2 15:03 Fictiefpad 1, 1234ZZ, Proefdorp 1\n${fixture(2, 2)}',
+    );
+    expect(result.repeatedAddresses, {1, 2});
+    expect(result.deliveryCount, 2);
+    expect(result.duplicates, isTrue);
+    expect(MultiPageRoute.merge([result]).hasConflicts, isTrue);
+  });
 
   test('Oud payload met verdieping in notitie blijft bruikbaar', () {
     final old = RouteParser.parse(fixture(1, 1)).stops.single.toJson()

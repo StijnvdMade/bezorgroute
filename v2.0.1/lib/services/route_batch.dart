@@ -52,9 +52,9 @@ class RouteProgress {
     }
     return [
       for (final s in stops)
-        if (s.isHub || s.number > number)
+        if (s.isHub)
           s
-        else if (s.number == number)
+        else if (s.number >= number)
           s.copyWith(state: StopState.open)
         else if (s.state == StopState.skipped)
           s

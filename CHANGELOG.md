@@ -1,5 +1,13 @@
 # Wijzigingen
 
+## 2.2.0+14
+
+- Startpagina voor import vanuit ChatGPT met Nederlandse en Engelse kopieerprompt, tekst plakken en een lokale scanner als alternatief.
+- Nieuwe tabbladen voor de rit en instellingen. Taalkeuze, handleiding, credits voor Stijn van der Made en links naar LinkedIn en GitHub Releases.
+- Standaard navigeren op het volledige adres, ook na een update. GPS-coördinaten blijven optioneel.
+- Hervatten vanaf een nummer heropent ook alle latere bezorgingen. Rit vervolgen houdt de bestaande voortgang intact.
+- Android-builds gebruiken JDK 21 voor Android Lint. De releasebuild vereist alleen de Latijnse tekstherkenning van ML Kit.
+
 ## 2.1.2+13
 
 - PDOK zoekt op postcode én huisnummer. Een lange resultatenlijst leidde eerder al vóór de adresvergelijking tot de melding 'Te veel mogelijke matches'. De app verwerkt nu ook volgende pagina’s met toevoegingen.

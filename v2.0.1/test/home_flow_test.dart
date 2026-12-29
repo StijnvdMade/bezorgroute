@@ -12,17 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class MemoryStorage extends RouteStorage {
-  List<DeliveryStop> data = [];
-  @override
-  Future<List<DeliveryStop>> load() async => [...data];
-  @override
-  Future<void> replace(List<DeliveryStop> stops) async => data = [...stops];
-  @override
-  Future<void> save(DeliveryStop stop) async {
-    data[data.indexWhere((s) => s.number == stop.number)] = stop;
-  }
-}
+import 'memory_storage.dart';
 
 void main() {
   testWidgets('Hercontrole van 51 oude waarschuwingen na toestemming', (
@@ -77,6 +67,8 @@ void main() {
         home: RouteHome(storage: store, validator: validator),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rit vervolgen'));
     await tester.pumpAndSettle();
     expect(find.text('51 met meerdere mogelijkheden'), findsOneWidget);
     expect(calls, isEmpty);
@@ -152,6 +144,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Rit vervolgen'));
+    await tester.pumpAndSettle();
     expect(find.text('3 nog niet gecontroleerd'), findsOneWidget);
     Future<void> check() async {
       await tester.tap(find.text('Controleer via PDOK'));
@@ -194,13 +188,13 @@ void main() {
 
     Future<void> tap(String label) async {
       await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
     }
 
     await start();
-    await tap('Importeer lijst');
-    await tap('Routelijst als tekst plakken');
+    await tap('Tekst plakken');
     await tester.enterText(
       find.byType(TextField),
       '1 15:02 Fictiefpad 12 HS, 1234ZZ, Proefdorp 1\n2 15:10 Fictiefpad 18, 1234ZZ, Proefdorp 3',
@@ -219,6 +213,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     await start();
+    await tap('Rit vervolgen');
     expect(find.text('Volgende route'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey(1)),

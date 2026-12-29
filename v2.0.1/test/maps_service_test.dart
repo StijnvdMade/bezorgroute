@@ -70,19 +70,25 @@ void main() {
     final stop = stops(1).single.copyWith(latitude: 52.1234, longitude: 4.5678);
     expect(
       MapsService.makeUrl([stop]).queryParameters['destination'],
+      stop.fullAddress,
+    );
+    expect(
+      MapsService.makeUrl([
+        stop,
+      ], useCoordinates: true).queryParameters['destination'],
       '52.1234,4.5678',
     );
     expect(
       MapsService.makeUrl([
         stop.copyWith(check: AddressCheck.warning),
-      ]).queryParameters['destination'],
+      ], useCoordinates: true).queryParameters['destination'],
       stop.fullAddress,
     );
   });
   test('reject excessively long Google URL', () {
-    final long = stops(
-      10,
-    ).map((s) => s.copyWith(street: List.filled(500, 'x').join())).toList();
+    final long = stops(10)
+        .map((s) => s.copyWith(street: List.filled(500, 'x').join()))
+        .toList();
     expect(() => MapsService.makeUrl(long), throwsArgumentError);
   });
 }

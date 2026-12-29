@@ -1,7 +1,7 @@
 name: bezorgroute
 description: Lokale bezorgroutehulp met OCR, adrescontrole en Google Maps en Apple Maps.
 publish_to: none
-version: 2.1.2+13
+version: 2.2.0+14
 
 environment:
   sdk: '>=3.13.0 <4.0.0'

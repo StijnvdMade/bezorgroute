@@ -6,6 +6,10 @@ De app start in `v2.0.1/lib/main.dart`. Het hoofdscherm in `route_home.dart` bew
 
 | Bestand onder lib | Verantwoordelijkheid |
 | --- | --- |
+| language.dart, widgets/validation_text.dart | Taalkeuze en weergave van opgeslagen meldingen zonder de adresgegevens te wijzigen. |
+| actions/ | Afzonderlijke handelingen voor import, lokale scans, adrescontrole en navigatie op de gedeelde ritstatus. |
+| widgets/start_page.dart, settings_page.dart, tutorial_page.dart | Start, taalvoorkeur, gebruikshulp, updates en externe links. |
+| services/import_prompt.dart | Vaste tweetalige instructies met fictieve voorbeelden en herkenning van één omhullend codeblok. |
 | models/stop.dart | Bezorgstatus, gestructureerd adres, oorspronkelijke regel, controlestatus en optionele coördinaten. Leest ook oudere SQLite-payloads. |
 | models/address_parts.dart | Straat en huisnummer splitsen, verdieping herkennen en toevoeging vergelijken met BAG. |
 | services/route_parser.dart | Eén tekstregel per stop. Controle op tijd, huisnummer, postcode, dozen, ontbrekende nummers en herhaalde adressen. |

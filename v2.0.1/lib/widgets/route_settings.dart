@@ -1,5 +1,9 @@
+import '../language.dart';
+
 import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
+
 import '../services/maps_service.dart';
 import 'modal_lifecycle.dart';
 
@@ -47,14 +51,17 @@ Future<RouteSettings?> editSettings(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Route-instellingen',
+                      context.tr('Route-instellingen', 'Route settings'),
                       style: Theme.of(ctx).textTheme.headlineSmall,
                     ),
                     const SizedBox(height: 20),
                     DropdownButtonFormField<MapsProvider>(
                       initialValue: provider,
-                      decoration: const InputDecoration(
-                        labelText: 'Navigatie-app',
+                      decoration: InputDecoration(
+                        labelText: context.tr(
+                          'Navigatie-app',
+                          'Navigation app',
+                        ),
                         border: OutlineInputBorder(),
                       ),
                       items: MapsProvider.values
@@ -76,7 +83,10 @@ Future<RouteSettings?> editSettings(
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Stops per route: ${size.toInt()} / ${provider.maxStops}',
+                      context.tr(
+                        'Stops per route: ${size.toInt()} / ${provider.maxStops}',
+                        'Stops per route · ${size.toInt()} / ${provider.maxStops}',
+                      ),
                       style: Theme.of(ctx).textTheme.titleMedium,
                     ),
                     Slider(
@@ -90,24 +100,46 @@ Future<RouteSettings?> editSettings(
                     if (provider == MapsProvider.apple)
                       Text(
                         Platform.isAndroid
-                            ? 'Op Android kun je Apple Maps-links kopiëren voor een iPhone.'
-                            : 'Voor meerdere stops is iOS 18.4 of nieuwer nodig.',
+                            ? context.tr(
+                                'Op Android kun je Apple Maps-links kopiëren voor een iPhone.',
+                                'On Android you can copy Apple Maps links for an iPhone.',
+                              )
+                            : context.tr(
+                                'Voor meerdere stops is iOS 18.4 of nieuwer nodig.',
+                                'Multiple stops require iOS 18.4 or later.',
+                              ),
                       ),
                     const SizedBox(height: 12),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('GPS-coördinaten gebruiken'),
-                      subtitle: const Text(
-                        'Alleen bij een exact PDOK-gevalideerd adres.',
+                      title: Text(
+                        context.tr(
+                          'GPS-coördinaten gebruiken',
+                          'Use GPS coordinates',
+                        ),
+                      ),
+                      subtitle: Text(
+                        context.tr(
+                          'Standaard gaan volledige adressen naar Maps. Zet dit aan voor coördinaten bij exacte PDOK-matches.',
+                          'Off by default. When enabled, only exact PDOK matches use coordinates. Other stops use the full address.',
+                        ),
                       ),
                       value: coords,
                       onChanged: (v) => redraw(() => coords = v),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Hub als aparte eindbestemming tonen'),
-                      subtitle: const Text(
-                        'De hub wordt nooit automatisch meegenomen in bezorggroepen.',
+                      title: Text(
+                        context.tr(
+                          'Hub als aparte eindbestemming tonen',
+                          'Show the hub as a separate final destination',
+                        ),
+                      ),
+                      subtitle: Text(
+                        context.tr(
+                          'De hub wordt nooit automatisch meegenomen in bezorggroepen.',
+                          'The hub is never added to delivery groups automatically.',
+                        ),
                       ),
                       value: hub,
                       onChanged: (v) => redraw(() => hub = v),
@@ -116,16 +148,22 @@ Future<RouteSettings?> editSettings(
                     TextField(
                       controller: expectedStopsController,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Verwacht aantal bezorgstops (zonder hub)',
+                      decoration: InputDecoration(
+                        labelText: context.tr(
+                          'Verwacht aantal bezorgstops (zonder hub)',
+                          'Expected delivery stops (excluding hub)',
+                        ),
                         isDense: true,
                       ),
                     ),
                     TextField(
                       controller: expectedBoxesController,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Verwacht totaal dozen (optioneel)',
+                      decoration: InputDecoration(
+                        labelText: context.tr(
+                          'Verwacht totaal dozen (optioneel)',
+                          'Expected boxes (optional)',
+                        ),
                         isDense: true,
                       ),
                     ),
@@ -145,8 +183,13 @@ Future<RouteSettings?> editSettings(
                               (expectedBoxesController.text.trim().isNotEmpty &&
                                   (totalBoxes == null || totalBoxes < 0))) {
                             ScaffoldMessenger.of(ctx).showSnackBar(
-                              const SnackBar(
-                                content: Text('Ongeldig verwacht totaal.'),
+                              SnackBar(
+                                content: Text(
+                                  context.tr(
+                                    'Ongeldig verwacht totaal.',
+                                    'Invalid expected total.',
+                                  ),
+                                ),
                               ),
                             );
                             return;
@@ -160,7 +203,9 @@ Future<RouteSettings?> editSettings(
                             totalBoxes,
                           ));
                         },
-                        child: const Text('Instellingen opslaan'),
+                        child: Text(
+                          context.tr('Instellingen opslaan', 'Save settings'),
+                        ),
                       ),
                     ),
                   ],

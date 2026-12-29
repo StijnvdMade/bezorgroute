@@ -1,9 +1,10 @@
 # BezorgRoute ontwikkelen
 
-- Werk in de bestaande Flutter-map `v2.0.1`. Gebruik stable, momenteel 3.50.4. Houd lockfile en CI compatibel.
+- Werk in de bestaande Flutter-map `v2.0.1`. Gebruik Flutter stable 3.50.4 en JDK 21 voor Gradle en Android Lint. Houd lockfile en CI compatibel.
 - Behoud pakket-ID `nl.routehelper.bezorgroute`, bestaande SQLite-gegevens en voorkeuren. Test migraties met fictieve routes. Houd ondertekeningsmateriaal, adressen en sleutels buiten Git en logs.
 - Gebruik gratis technologie, minimale permissies en zo min mogelijk dependencies. Houd logica in services en platformcode gescheiden voor latere iOS-ondersteuning.
-- Gebruik Nederlandse teksten, Material 3, systeemkleuren en responsieve layouts. Valideer invoer, toon voortgang en herstelbare fouten. Controleer mounted na asynchrone taken. Gebruik de bestaande modal_lifecycle-hulpen.
+- Houd alle schermen, meldingen, prompts en uitleg beschikbaar in het Nederlands en Engels. Vertaal nooit de adresgegevens. Gebruik Material 3, systeemkleuren en responsieve layouts. Valideer invoer, toon voortgang en herstelbare fouten. Controleer mounted na asynchrone taken. Gebruik de bestaande modal_lifecycle-hulpen.
+- Houd tekst plakken de hoofdroute. De vaste ChatGPT-prompt bevat alleen fictieve voorbeelden. Deel geen route of foto’s automatisch. Gebruik standaard volledige adressen in Maps. Onderscheid rit vervolgen van hervatten vanaf een stop.
 - Draai vanuit de appmap `flutter pub get --enforce-lockfile`, `flutter analyze --no-pub` en `flutter test --no-pub`. Voeg regressietests toe. Controleer Android 16 op OnePlus 11 en andere schermformaten waar beschikbaar.
 - Verhoog versie en buildnummer bij releases. Houd README en CHANGELOG actueel. Gebruik duidelijke commitberichten. Rapporteer wijzigingen, versie, tests, beperkingen, buildstatus en APK-locatie.
 - Voer daarnaast vanuit `integration` de zelfstandige SQLite-test uit met `flutter pub get` en `flutter test --no-pub`. De extra testbibliotheken horen niet bij de mobiele app.

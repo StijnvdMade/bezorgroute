@@ -1,3 +1,6 @@
+import '../language.dart';
+import 'validation_text.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/stop.dart';
@@ -21,10 +24,13 @@ class StopTile extends StatelessWidget {
     final pending = s.check == AddressCheck.unchecked;
     final offline = s.check == AddressCheck.offline;
     final neutral = Theme.of(context).colorScheme.onSurfaceVariant;
-    final subtitle =
-        '${s.time.isEmpty ? '' : '${s.time} • '}${s.boxes ?? '?'} doos/dozen'
-        '${s.note.isNotEmpty ? ' • ${s.note}' : ''}'
-        '${s.isHub ? ' • HUB' : ''}';
+    final message = checkText(context.language, s);
+    final subtitle = context.tr(
+      '${s.time.isEmpty ? '' : '${s.time} • '}${s.boxes ?? '?'} doos/dozen'
+          '${s.note.isNotEmpty ? ' • ${s.note}' : ''}'
+          '${s.isHub ? ' • HUB' : ''}',
+      '${s.time.isEmpty ? '' : '${s.time} • '}${s.boxes ?? '?'} boxes${s.note.isNotEmpty ? ' • ${s.note}' : ''}${s.isHub ? ' • HUB' : ''}',
+    );
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
@@ -84,14 +90,23 @@ class StopTile extends StatelessWidget {
                 Expanded(
                   child: Text(
                     skipped
-                        ? 'Overgeslagen • ${s.checkMessage}'
+                        ? context.tr(
+                            'Overgeslagen • $message',
+                            'Skipped • $message',
+                          )
                         : good
-                        ? 'Exact PDOK-gecontroleerd'
+                        ? context.tr(
+                            'Exact PDOK-gecontroleerd',
+                            'Verified by PDOK',
+                          )
                         : manual
-                        ? 'Zelf gecontroleerd'
-                        : s.checkMessage.isEmpty
-                        ? 'Nog niet gecontroleerd'
-                        : s.checkMessage,
+                        ? context.tr('Zelf gecontroleerd', 'Checked manually')
+                        : message.isEmpty
+                        ? context.tr(
+                            'Nog niet gecontroleerd',
+                            'Not checked yet',
+                          )
+                        : message,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -111,28 +126,55 @@ class StopTile extends StatelessWidget {
         onTap: busy ? null : () => onAction('edit'),
         trailing: PopupMenuButton<String>(
           enabled: !busy,
-          tooltip: 'Acties voor stop ${s.number}',
+          tooltip: context.tr(
+            'Acties voor stop ${s.number}',
+            'Actions for stop ${s.number}',
+          ),
           onSelected: onAction,
-          itemBuilder: (ctx) => const [
-            PopupMenuItem(value: 'edit', child: Text('Adres aanpassen')),
+          itemBuilder: (ctx) => [
+            PopupMenuItem(
+              value: 'edit',
+              child: Text(context.tr('Adres aanpassen', 'Edit address')),
+            ),
             PopupMenuItem(
               value: 'check',
-              child: Text('Opnieuw PDOK controleren'),
+              child: Text(
+                context.tr('Opnieuw PDOK controleren', 'Check again with PDOK'),
+              ),
             ),
             PopupMenuItem(
               value: 'manual',
-              child: Text('Zelf adres bevestigen'),
+              child: Text(
+                context.tr('Zelf adres bevestigen', 'Confirm address manually'),
+              ),
             ),
             PopupMenuDivider(),
-            PopupMenuItem(value: 'deliver', child: Text('Afgeleverd')),
-            PopupMenuItem(value: 'skip', child: Text('Overslaan')),
-            PopupMenuItem(value: 'open', child: Text('Terug naar openstaand')),
+            PopupMenuItem(
+              value: 'deliver',
+              child: Text(context.tr('Afgeleverd', 'Delivered')),
+            ),
+            PopupMenuItem(
+              value: 'skip',
+              child: Text(context.tr('Overslaan', 'Skip')),
+            ),
+            PopupMenuItem(
+              value: 'open',
+              child: Text(context.tr('Terug naar openstaand', 'Mark pending')),
+            ),
             PopupMenuItem(
               value: 'navigate',
-              child: Text('Navigeer alleen naar deze stop'),
+              child: Text(
+                context.tr(
+                  'Navigeer alleen naar deze stop',
+                  'Navigate to this stop only',
+                ),
+              ),
             ),
             PopupMenuDivider(),
-            PopupMenuItem(value: 'delete', child: Text('Stop verwijderen')),
+            PopupMenuItem(
+              value: 'delete',
+              child: Text(context.tr('Stop verwijderen', 'Delete stop')),
+            ),
           ],
         ),
       ),
