@@ -90,6 +90,7 @@ extension _ImportActions on _RouteHomeState {
       _update(() {
         _launchedIds = [];
         _stops = backup.stops;
+        _resumePdok = false;
         _tab = 1;
         _expectedStops = backup.expectedStops;
         _expectedBoxes = backup.expectedBoxes;
@@ -312,6 +313,7 @@ extension _ImportActions on _RouteHomeState {
         _expectedBoxes = expectedBoxes;
         _tab = 1;
         _autoPdok = autoPdok;
+        _resumePdok = false;
         _includeHub = includeHub;
       });
       await RoutePreferences.setAutoPdok(autoPdok);

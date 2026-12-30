@@ -13,6 +13,7 @@ class StartPage extends StatelessWidget {
     required this.nextStop,
     required this.onContinue,
     required this.onPaste,
+    required this.onAdd,
     required this.onImport,
     required this.onTutorial,
   });
@@ -20,7 +21,7 @@ class StartPage extends StatelessWidget {
   final bool hasRoute;
   final int delivered, total;
   final int? nextStop;
-  final VoidCallback onContinue, onPaste, onImport, onTutorial;
+  final VoidCallback onContinue, onPaste, onAdd, onImport, onTutorial;
 
   @override
   Widget build(BuildContext context) {
@@ -171,6 +172,18 @@ class StartPage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
+        ListTile(
+          leading: const Icon(Icons.add_location_alt_outlined),
+          title: Text(t('Adres toevoegen', 'Add address')),
+          subtitle: Text(
+            t(
+              'Zoek op postcode en huisnummer',
+              'Find by postcode and house number',
+            ),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onAdd,
+        ),
         ListTile(
           leading: const Icon(Icons.add_circle_outline),
           title: Text(t('Andere importopties', 'Other import options')),

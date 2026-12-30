@@ -46,8 +46,8 @@ class PdokSwitch extends StatelessWidget {
     title: Text(context.tr('PDOK na import', 'Check with PDOK after import')),
     subtitle: Text(
       context.tr(
-        'Stuur alleen postcode en huisnummer naar PDOK. Zet uit om offline te importeren.',
-        'Send only postcodes and house numbers to PDOK. Turn off to import offline.',
+        'Controleer automatisch bij import en hervat onafgeronde controles bij het heropenen. Alleen postcode en huisnummer gaan naar PDOK. Zet uit voor offline gebruik.',
+        'Check on import and resume unfinished checks when reopening. Only postcodes and house numbers go to PDOK. Turn off for offline use.',
       ),
     ),
     value: value,

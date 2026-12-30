@@ -4,19 +4,24 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../language.dart';
 import '../services/import_prompt.dart';
+import '../services/github_releases.dart';
 
 enum Resource {
   chat('https://chatgpt.com/'),
-  releases('https://github.com/StijnvdMade/bezorgroute/releases'),
+  releases(GitHubReleases.page),
   linkedIn('https://www.linkedin.com/in/stijn-van-der-made');
 
   const Resource(this.url);
   final String url;
 
-  Future<void> open(BuildContext context) async {
+  Future<void> open(BuildContext context, {String? tag}) async {
+    final link =
+        this == releases && tag != null && AppVersion.parse(tag) != null
+        ? '$url/tag/${Uri.encodeComponent(tag)}'
+        : url;
     try {
       if (await launchUrl(
-        Uri.parse(url),
+        Uri.parse(link),
         mode: LaunchMode.externalApplication,
       )) {
         return;
@@ -30,7 +35,7 @@ enum Resource {
       builder: (ctx) => AlertDialog(
         scrollable: true,
         title: Text(ctx.tr('Link niet geopend', 'Unable to open link')),
-        content: SelectableText(url),
+        content: SelectableText(link),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),

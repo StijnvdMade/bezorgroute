@@ -167,6 +167,9 @@ class RoutePreferences {
 
   static Future<bool> autoPdok() async =>
       (await _p).getBool('auto_pdok') ?? true;
+  // Routes from before the import switch must not be sent on first open.
+  static Future<bool> resumePdok() async =>
+      (await _p).getBool('auto_pdok') ?? false;
   static Future<void> setAutoPdok(bool enabled) async {
     if (!await (await _p).setBool('auto_pdok', enabled)) {
       throw StateError('Could not save PDOK preference.');

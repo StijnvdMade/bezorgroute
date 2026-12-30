@@ -5,6 +5,10 @@ import 'package:http/http.dart' as http;
 import '../models/stop.dart';
 import '../models/address_parts.dart';
 
+enum LookupError { invalid, offline, incomplete, noMatch, ambiguous }
+
+typedef LookupResult = ({List<DeliveryStop> matches, LookupError? error});
+
 /// BAG/PDOK validation. A postcode+house match is NOT necessarily a unique
 /// delivery address: Dutch flat numbers and house-letter suffixes matter.
 class AddressValidator {
@@ -17,7 +21,10 @@ class AddressValidator {
   static const _pageSize = 50;
   static const _maxPages = 10;
 
-  Future<List<Map<String, dynamic>>?> _fetchAddresses(DeliveryStop stop) async {
+  Future<List<Map<String, dynamic>>?> _fetchAddresses(
+    String postcode,
+    String house,
+  ) async {
     final docs = <Map<String, dynamic>>[];
     int? expected;
     for (var page = 0; page < _maxPages; page++) {
@@ -27,8 +34,7 @@ class AddressValidator {
         'api.pdok.nl',
         '/bzk/locatieserver/search/v3_1/free',
         {
-          'q':
-              'postcode:${stop.postcode.toUpperCase()} AND huisnummer:${stop.house}',
+          'q': 'postcode:$postcode AND huisnummer:$house',
           'fq': 'type:adres',
           'rows': '$_pageSize',
           'start': '${docs.length}',
@@ -83,6 +89,75 @@ class AddressValidator {
     return value.isEmpty ? '(zonder)' : value.toUpperCase();
   }
 
+  static bool _validQuery(String pc, String house) =>
+      RegExp(r'^[1-9]\d{3}[A-Z]{2}$').hasMatch(pc) &&
+      RegExp(r'^[1-9]\d{0,4}$').hasMatch(house);
+
+  static bool _matches(Map<String, dynamic> doc, String pc, String house) =>
+      doc['type'] == 'adres' &&
+      _normalize('${doc['postcode'] ?? ''}') == _normalize(pc) &&
+      int.tryParse('${doc['huisnummer'] ?? ''}') == int.parse(house);
+
+  /// Present every exact BAG variant to the driver, never guess a suffix.
+  /// Only the postcode and base number leave the device.
+  Future<LookupResult> lookup(DeliveryStop input) async {
+    LookupResult fail(LookupError error) => (matches: const [], error: error);
+    final pc = input.postcode.replaceAll(RegExp(r'\s'), '').toUpperCase();
+    final house = input.house.trim();
+    if (!_validQuery(pc, house) || input.isHub) {
+      return fail(LookupError.invalid);
+    }
+    try {
+      final docs = await _fetchAddresses(pc, house);
+      if (docs == null) return fail(LookupError.incomplete);
+      final options = <String, DeliveryStop>{};
+      for (final doc in docs) {
+        if (!_matches(doc, pc, house)) continue;
+        final street = doc['straatnaam'];
+        final city = doc['woonplaatsnaam'];
+        if (street is! String || city is! String) {
+          return fail(LookupError.incomplete);
+        }
+        final letter = '${doc['huisletter'] ?? ''}'.trim();
+        final extra = '${doc['huisnummertoevoeging'] ?? ''}'.trim();
+        final suffix = extra.isEmpty
+            ? letter
+            : letter.isNotEmpty || RegExp(r'^\d').hasMatch(extra)
+            ? '$letter-$extra'
+            : extra;
+        if (input.addition.isNotEmpty &&
+            AddressParts.suffixKey(input.addition) !=
+                AddressParts.suffixKey(suffix)) {
+          continue;
+        }
+        final candidate = input.copyWith(
+          street: street.trim(),
+          house: house,
+          postcode: pc,
+          city: city.trim(),
+          addition: suffix,
+          clearCoordinates: true,
+        );
+        if (!candidate.hasBasicAddress) return fail(LookupError.incomplete);
+        final key = candidate.fullAddress.toLowerCase();
+        final found = _confirmed(candidate, doc);
+        final previous = options[key];
+        if (previous != null &&
+            (previous.latitude != found.latitude ||
+                previous.longitude != found.longitude)) {
+          return fail(LookupError.ambiguous);
+        }
+        options[key] = found;
+      }
+      if (options.isEmpty) return fail(LookupError.noMatch);
+      final matches = options.values.toList()
+        ..sort((a, b) => a.displayAddress.compareTo(b.displayAddress));
+      return (matches: matches, error: null);
+    } catch (_) {
+      return fail(LookupError.offline);
+    }
+  }
+
   static DeliveryStop _warn(
     DeliveryStop stop,
     String message, [
@@ -101,9 +176,7 @@ class AddressValidator {
         AddressCheck.warning,
       );
     }
-    if (!RegExp(r'^[1-9][0-9]{3}[A-Z]{2}$')
-            .hasMatch(stop.postcode.toUpperCase()) ||
-        !RegExp(r'^[1-9]\d{0,4}$').hasMatch(stop.house) ||
+    if (!_validQuery(stop.postcode.toUpperCase(), stop.house) ||
         stop.street.trim().isEmpty ||
         stop.city.trim().isEmpty) {
       return _warn(
@@ -113,7 +186,10 @@ class AddressValidator {
     }
 
     try {
-      final docs = await _fetchAddresses(stop);
+      final docs = await _fetchAddresses(
+        stop.postcode.toUpperCase(),
+        stop.house,
+      );
       if (docs == null) {
         return _warn(
           stop,
@@ -133,13 +209,7 @@ class AddressValidator {
       }
 
       final pcHouse = addresses
-          .where(
-            (d) =>
-                _normalize('${d['postcode'] ?? ''}') ==
-                    _normalize(stop.postcode) &&
-                int.tryParse('${d['huisnummer'] ?? ''}') ==
-                    int.parse(stop.house),
-          )
+          .where((d) => _matches(d, stop.postcode, stop.house))
           .toList();
       if (pcHouse.isEmpty) {
         return _warn(
@@ -229,30 +299,7 @@ class AddressValidator {
           'Adres niet eenduidig gevonden; controleer toevoeging.',
         );
       }
-      final point = RegExp(r'POINT\s*\(\s*(-?[\d.]+)\s+(-?[\d.]+)\s*\)')
-          .firstMatch('${selected['centroide_ll'] ?? ''}');
-      final lng = point == null ? null : _asDouble(point.group(1));
-      final lat = point == null ? null : _asDouble(point.group(2));
-      if (lat == null ||
-          lng == null ||
-          lat < 50 ||
-          lat > 54 ||
-          lng < 3 ||
-          lng > 8) {
-        return stop.copyWith(
-          check: AddressCheck.verified,
-          clearCoordinates: true,
-          checkMessage:
-              'Exact adres gevonden in PDOK. '
-              'Geen bruikbare GPS-coördinaten; controleer Maps.',
-        );
-      }
-      return stop.copyWith(
-        check: AddressCheck.verified,
-        latitude: lat,
-        longitude: lng,
-        checkMessage: 'Exacte BAG/PDOK-adresmatch inclusief toevoeging.',
-      );
+      return _confirmed(stop, selected);
     } catch (_) {
       return stop.copyWith(
         check: AddressCheck.offline,
@@ -260,5 +307,35 @@ class AddressValidator {
         checkMessage: 'PDOK tijdelijk niet bereikbaar of ongeldig antwoord. Probeer opnieuw.',
       );
     }
+  }
+
+  static DeliveryStop _confirmed(
+    DeliveryStop stop,
+    Map<String, dynamic> selected,
+  ) {
+    final point = RegExp(r'POINT\s*\(\s*(-?[\d.]+)\s+(-?[\d.]+)\s*\)')
+        .firstMatch('${selected['centroide_ll'] ?? ''}');
+    final lng = point == null ? null : _asDouble(point.group(1));
+    final lat = point == null ? null : _asDouble(point.group(2));
+    if (lat == null ||
+        lng == null ||
+        lat < 50 ||
+        lat > 54 ||
+        lng < 3 ||
+        lng > 8) {
+      return stop.copyWith(
+        check: AddressCheck.verified,
+        clearCoordinates: true,
+        checkMessage:
+            'Exact adres gevonden in PDOK. '
+            'Geen bruikbare GPS-coördinaten; controleer Maps.',
+      );
+    }
+    return stop.copyWith(
+      check: AddressCheck.verified,
+      latitude: lat,
+      longitude: lng,
+      checkMessage: 'Exacte BAG/PDOK-adresmatch inclusief toevoeging.',
+    );
   }
 }

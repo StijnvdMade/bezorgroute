@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../language.dart';
 import 'resources.dart';
+import '../services/update_controller.dart';
+import 'update_notice.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
@@ -12,9 +14,11 @@ class SettingsPage extends StatelessWidget {
     required this.useCoordinates,
     required this.onEdit,
     required this.onTutorial,
+    required this.updates,
   });
 
   final ValueChanged<AppLanguage> onLanguage;
+  final UpdateController updates;
   final String provider;
   final int groupSize;
   final bool useCoordinates;
@@ -79,6 +83,7 @@ class SettingsPage extends StatelessWidget {
                 trailing: const Icon(Icons.open_in_new),
                 onTap: () => Resource.releases.open(context),
               ),
+              UpdateSettings(controller: updates),
             ],
           ),
         ),

@@ -16,6 +16,12 @@ extension _RouteView on _RouteHomeState {
             _ => 'BezorgRoute',
           }, style: const TextStyle(fontWeight: FontWeight.w800)),
           actions: [
+            if (_tab != 2)
+              IconButton(
+                tooltip: _t('Adres toevoegen', 'Add address'),
+                onPressed: _busy ? null : _addStop,
+                icon: const Icon(Icons.add_location_alt_outlined),
+              ),
             if (!trip)
               IconButton(
                 tooltip: _t('Korte handleiding', 'Quick tutorial'),
@@ -193,8 +199,10 @@ extension _RouteView on _RouteHomeState {
                           ),
                         ),
                       ),
+                    if (_tab == 0) UpdateNotice(controller: _updates),
                     if (_tab == 2)
                       SettingsPage(
+                        updates: _updates,
                         provider: _provider.label,
                         groupSize: _batchSize,
                         useCoordinates: _useCoordinates,
@@ -212,6 +220,7 @@ extension _RouteView on _RouteHomeState {
                           nextStop: _remaining.firstOrNull?.number,
                           onContinue: () => _selectTab(1),
                           onPaste: _pasteText,
+                          onAdd: _addStop,
                           onImport: _openImportMenu,
                           onTutorial: _tutorial,
                         ),

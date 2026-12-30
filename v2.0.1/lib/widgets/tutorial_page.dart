@@ -49,6 +49,14 @@ class TutorialPage extends StatelessWidget {
         ),
       ),
       (
+        Icons.add_location_alt_outlined,
+        t('Eén adres toevoegen', 'Add a single address'),
+        t(
+          'Tik op de pin met het plusje. Vul postcode en huisnummer in en kies Zoek adres. Kies bij meerdere resultaten de juiste toevoeging. Vergelijk met papier en bevestig het adres. Handmatig invullen werkt ook offline.',
+          'Tap the pin with the plus sign. Enter the postcode and house number and tap Find address. Choose the correct suffix if there are several matches. Check the paper list and confirm. Enter manually also works offline.',
+        ),
+      ),
+      (
         Icons.warehouse_outlined,
         t('Terug naar de hub', 'Return to the hub'),
         t(
@@ -62,6 +70,14 @@ class TutorialPage extends StatelessWidget {
         t(
           'Open de volgende groep of één stop. Controleer vóór vertrek of Maps alle adressen in de juiste volgorde toont. Android Auto gebruikt de Maps-app. Vink na aflevering zelf af.',
           'Open the next group or one stop. Before leaving, check that Maps shows every address in order. Android Auto uses the Maps app. Mark each stop delivered yourself.',
+        ),
+      ),
+      (
+        Icons.system_update,
+        t('Updates bekijken', 'Check for updates'),
+        t(
+          'Op Start verschijnt een melding als er een nieuwere APK op GitHub staat. Kies onder Instellingen of je dit automatisch wilt controleren. Maak vóór een update een kopie met voortgang.',
+          'Home shows a notice when a newer APK is available on GitHub. You can turn automatic checks on or off in Settings. Copy your route with progress before updating.',
         ),
       ),
       (

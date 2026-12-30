@@ -9,6 +9,8 @@ import 'models/stop.dart';
 import 'language.dart';
 import 'services/import_prompt.dart';
 import 'services/hub_diemen.dart';
+import 'services/update_controller.dart';
+import 'widgets/update_notice.dart';
 import 'widgets/pdok_help.dart';
 import 'widgets/start_page.dart';
 import 'widgets/settings_page.dart';
@@ -28,6 +30,7 @@ import 'services/route_backup.dart';
 import 'services/route_parser.dart';
 import 'services/route_storage.dart';
 import 'widgets/edit_stop_dialog.dart';
+import 'widgets/add_stop_dialog.dart';
 import 'widgets/import_review.dart';
 import 'widgets/modal_lifecycle.dart';
 
@@ -79,6 +82,9 @@ class _RouteHomeState extends State<RouteHome> {
   bool _includeHub = false;
   String _hubAddress = HubDiemen.defaultAddress;
   bool _autoPdok = true;
+  bool _resumePdok = false;
+  final _updates = UpdateController();
+  late final AppLifecycleListener _lifecycle;
   DeliveryStop? get _returnHub =>
       _includeHub ? HubDiemen.destination(_stops, _hubAddress) : null;
   int? _expectedStops;
@@ -108,7 +114,16 @@ class _RouteHomeState extends State<RouteHome> {
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: () => _updates.check());
+    _updates.start();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _updates.dispose();
+    super.dispose();
   }
 
   void _update(VoidCallback change) => setState(change);
@@ -117,6 +132,18 @@ class _RouteHomeState extends State<RouteHome> {
     if (_busy || tab == _tab) return;
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
     setState(() => _tab = tab);
+    if (tab == 1 && _resumePdok) {
+      _resumePdok = false;
+      final pending = _remaining
+          .where(
+            (s) =>
+                !s.scanConflict &&
+                (s.check == AddressCheck.unchecked ||
+                    s.check == AddressCheck.offline),
+          )
+          .toList();
+      if (_autoPdok && pending.isNotEmpty) _verifyAll(imported: pending);
+    }
   }
 
   Future<void> _tutorial() async {
@@ -161,6 +188,8 @@ class _RouteHomeState extends State<RouteHome> {
       final hub = await RoutePreferences.includeHub();
       final hubAddress = await RoutePreferences.hubAddress();
       final autoPdok = await RoutePreferences.autoPdok();
+      final resumePdok =
+          loaded.isNotEmpty && await RoutePreferences.resumePdok();
       final expectedStops = await RoutePreferences.expectedStops();
       final expectedBoxes = await RoutePreferences.expectedBoxes();
       if (!mounted) return;
@@ -175,6 +204,7 @@ class _RouteHomeState extends State<RouteHome> {
         _includeHub = hub;
         _hubAddress = hubAddress;
         _autoPdok = autoPdok;
+        _resumePdok = resumePdok;
         _expectedStops = expectedStops;
         _expectedBoxes = expectedBoxes;
       });

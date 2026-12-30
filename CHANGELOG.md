@@ -1,5 +1,13 @@
 # Wijzigingen
 
+## 2.4.0+16
+
+- Nieuw Android-icoon met een pakketje, locatiepin en route. Inclusief een monochrome variant voor themakleuren.
+- De startpagina meldt nieuwe GitHub-releases met APK. Automatisch controleren staat standaard aan en is uit te zetten in Instellingen. Daar kun je ook direct op updates controleren.
+- Eén stop toevoegen via postcode en huisnummer. Controleer en bevestig het volledige adres of kies zelf de juiste toevoeging. Handmatig invoeren blijft mogelijk.
+- Automatische PDOK-controle na handmatige invoer of aanpassen en bij het opnieuw openen van een opgeslagen rit met nog niet gecontroleerde of onbereikbare adressen. De offlinekeuze blijft behouden.
+- Nederlandse en Engelse uitleg en regressietests voor adreszoeken, bevestigen, verbindingsproblemen en updatemeldingen.
+
 ## 2.3.0+15
 
 - Automatische PDOK-controle na bevestigde import met een blijvende keuze voor offline gebruik. Bij aanvullen worden alleen nieuwe bezorgingen gecontroleerd.

@@ -1,8 +1,10 @@
-# BezorgRoute 2.3.0
+# BezorgRoute 2.4.0
 
 BezorgRoute zet een papieren bezorglijst om in opeenvolgende groepen voor Google Maps. De app bewaart stops en voortgang lokaal. Gebruik de app uitsluitend als je geparkeerd staat.
 
 **English** · Select **Instellingen → English**. Copy the prompt on **Home**, send it with your photos in ChatGPT and copy the code block back into **Paste text → Read list**. Review and import. PDOK checks addresses automatically unless you turn off **Check with PDOK after import**. For a correct address without a match, choose **Confirm manually** and check the destination in Maps. If the last row is Hub Diemen, enable **Return to Hub Diemen**. You can edit the hub address in **Settings → Route settings**.
+
+To add one stop, tap **Add address**, enter the postcode and house number, tap **Find address** and confirm the correct result. You can also enter the full address manually. In **Settings** you can disable automatic GitHub update checks or tap **Check now**.
 
 Ontwikkeld door [Stijn van der Made](https://www.linkedin.com/in/stijn-van-der-made) · [Updates op GitHub](https://github.com/StijnvdMade/bezorgroute/releases)
 
@@ -24,6 +26,12 @@ Ontwikkeld door [Stijn van der Made](https://www.linkedin.com/in/stijn-van-der-m
 
 Onder **Instellingen → Route-instellingen** bepaal je de groepsgrootte en kun je GPS-coördinaten aanzetten voor exacte PDOK-matches. Vanaf 2.2.0 start iedereen met volledige adressen, inclusief toevoegingen. Je nieuwe keuze blijft bewaard. Onder **Instellingen** vind je ook de taalkeuze, de korte handleiding en de link naar updates.
 
+## Eén adres toevoegen
+
+Kies **Adres toevoegen** op Start of tik op de pin met het plusteken. Het eerste vrije stopnummer staat al ingevuld. Pas het zo nodig aan. Het aantal dozen mag je leeg laten.
+
+Vul postcode en huisnummer in, bijvoorbeeld `1234 AB` en `12A`. **Zoek adres** vraagt deze combinatie op bij PDOK, ook als je automatische controle hebt uitgezet. De app vergelijkt de toevoeging lokaal. Als je zonder toevoeging zoekt, kunnen er meerdere opties zijn. Controleer straat, nummer, toevoeging en plaats en kies **Adres klopt, toevoegen**. Bij een storing of ontbrekende match kun je het adres zelf invullen.
+
 ## Terug naar Hub Diemen
 
 De laatste regel mag bijvoorbeeld `52 22:43 Hub Diemen` zijn. Met **Terug naar Hub Diemen** wordt de eindbestemming **Weesperstraat 124, 1112 AP Diemen**. Je kunt dit adres wijzigen of herstellen via **Instellingen → Route-instellingen → Terug naar de hub**. De originele regel blijft bewaard. Andere hubs en zelf ingevulde adressen krijgen nooit automatisch het adres van Diemen.
@@ -33,6 +41,8 @@ De hub telt mee voor de limiet van Maps en blijft buiten de bezorg- en dozentota
 ## Wat is PDOK?
 
 PDOK (Publieke Dienstverlening Op de Kaart) ontsluit officiële adresgegevens uit de Basisregistratie Adressen en Gebouwen (BAG). De app vraagt alleen postcode en huisnummer op. Je telefoon vergelijkt de resultaten met straat, plaats en toevoeging. Bij een extra pagina worden alleen nieuwe bezorgingen gecontroleerd. Bij herstel van een kopie geldt je instelling voor openstaande bezorgingen. Je kunt de controle tussentijds stoppen.
+
+Bij ingeschakelde automatische controle kijkt de app ook handmatig ingevoerde of gewijzigde adressen na. Open je na een herstart je opgeslagen rit, dan probeert de app nog niet gecontroleerde en eerder onbereikbare adressen opnieuw. Dit gebeurt alleen als automatische controle eerder ingeschakeld is opgeslagen.
 
 Geen match terwijl het adres klopt? Vergelijk het met je papieren lijst en kies **Zelf bevestigen → Adres klopt** bij de stop. Maps ontvangt het volledige adres, ook als GPS-coördinaten zijn ingeschakeld. Controleer vóór vertrek of Maps de juiste straat, het huisnummer, de toevoeging en de plaats toont. Door het adres te wijzigen vervalt de eerdere bevestiging.
 
@@ -51,6 +61,10 @@ Vink stops af, sla ze tijdelijk over of rond de expliciet geopende groep af. Via
 - OCR gebruikt lokaal ML Kit. De navigatie-app ontvangt bestemmingen zodra je een route opent. Lees meer over de [architectuur, testgevallen en beperkingen](ARCHITECTUUR.md).
 
 ## APK installeren of bijwerken
+
+Je herkent de app aan de witte locatiepin met een pakketje op een groene achtergrond. Wanneer je BezorgRoute opent of ernaar terugkeert, zoekt de app op GitHub naar releases met een APK, inclusief testversies. Dit gebeurt maximaal eens per zes uur. Er gaan geen ritgegevens naar GitHub. Een melding op **Start** verwijst naar de betreffende release. Je kunt die versie verbergen. Downloaden en installeren doe je zelf.
+
+Via **Instellingen → Automatisch op updates controleren** kun je dit uitzetten. **Nu controleren** werkt ook als de automatische controle uitstaat.
 
 Gebruik voor de OnePlus 11 en andere ARM64-toestellen vanaf Android 7 een ondertekende APK. Open het bestand op de telefoon en geef alleen de gekozen installatiebron tijdelijk toestemming. Een update vereist pakket-ID `nl.routehelper.bezorgroute`, dezelfde ondertekeningssleutel en een hoger buildnummer. Een tijdelijke debugbuild kan met je huidige installatie botsen. **Verwijder de bestaande app dan niet.** Daarmee verlies je de lokale route. Test op een apart toestel of in een apart profiel.
 

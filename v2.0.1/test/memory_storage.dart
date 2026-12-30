@@ -17,6 +17,12 @@ class MemoryStorage extends RouteStorage {
 
   @override
   Future<void> save(DeliveryStop stop) async {
-    data[data.indexWhere((s) => s.number == stop.number)] = stop;
+    final index = data.indexWhere((s) => s.number == stop.number);
+    if (index < 0) {
+      data.add(stop);
+      data.sort((a, b) => a.number.compareTo(b.number));
+    } else {
+      data[index] = stop;
+    }
   }
 }

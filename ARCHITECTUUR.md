@@ -16,7 +16,8 @@ De app start in `v2.0.1/lib/main.dart`. Het hoofdscherm in `route_home.dart` bew
 | services/route_recognizer.dart | Contract voor een lokale herkenner. |
 | services/photo_ocr.dart, table_geometry.dart, ocr_table_parser.dart | Oriëntatie, regelhoeken, kolomgrenzen, rijafstand, alternatieve lezingen en controle op conflicten. |
 | services/multi_page_route.dart | Overlap per stopnummer vergelijken, echte conflicten blokkeren en bestaande stops intact laten. |
-| services/address_validator.dart | PDOK opvragen met postcode en huisnummer. Straat, plaats, nummer en toevoeging lokaal vergelijken. |
+| services/address_validator.dart, widgets/add_stop_dialog.dart | PDOK opvragen met postcode en huisnummer. Straat, plaats, nummer en toevoeging lokaal vergelijken. Een opgezocht adres pas na bevestiging opslaan. |
+| services/github_releases.dart, services/update_controller.dart, widgets/update_notice.dart | Android-versie vergelijken met gepubliceerde APK’s, voorkeuren bewaren en de melding en handmatige controle tonen. |
 | services/hub_diemen.dart | Herkennen van de laatste hubregel en valideren van het ingestelde retouradres zonder de bronregel te wijzigen. |
 | services/route_batch.dart | Volgorde, actieve groep, afronden en hervatten. |
 | services/maps_service.dart | Providerlimieten, URL-opbouw en expliciete Android Intent via MainActivity.kt. |
@@ -33,11 +34,17 @@ De app start in `v2.0.1/lib/main.dart`. Het hoofdscherm in `route_home.dart` bew
 
 ## PDOK
 
-De importweergave toont vóór bevestiging welke gegevens worden opgevraagd. De controle begint pas na het opslaan en gebruikt de gedeelde controlelus voor tekst, scans en herstel. Bij aanvullen gaan alleen nieuwe rijen door die lus. Openen van de app start geen netwerkcontrole. De handmatige knop blijft beschikbaar bij een storing of offline import. Een handmatig bevestigd adres verliest eventuele coördinaten.
+De importweergave toont vóór bevestiging welke gegevens worden opgevraagd. De controle begint pas na het opslaan en gebruikt de gedeelde controlelus voor tekst, scans en herstel. Bij aanvullen gaan alleen nieuwe rijen door die lus. Een handmatige toevoeging of wijziging doorloopt dezelfde controle bij ingeschakelde voorkeur. Een al bevestigd zoekresultaat hoeft niet opnieuw naar PDOK. Bij de eerste keer openen van een opgeslagen rit na een herstart worden nog niet gecontroleerde en eerder onbereikbare openstaande adressen opnieuw geprobeerd, uitsluitend bij een opgeslagen positieve keuze. De handmatige knop blijft beschikbaar bij een storing of offline import. Een handmatig bevestigd adres verliest eventuele coördinaten.
 
 De vrije geocoder van de [PDOK Locatieserver](https://github.com/PDOK/locatieserver/wiki/API-Locatieserver) combineert losse zoektermen standaard met `OR`. De app geeft beide veldnamen mee met `AND` en filtert op `type:adres`. Alleen gevalideerde postcodes en huisnummers worden in de zoekopdracht opgenomen. Straat, plaats, toevoeging en verdieping worden lokaal vergeleken.
 
 De app vraagt maximaal 50 resultaten per pagina op. Een onvolledige, veranderende of te grote set (meer dan tien pagina’s) kan geen exacte bevestiging opleveren. De app bewaart elk resultaat afzonderlijk. De tests in `address_validator_test.dart` en `home_flow_test.dart` simuleren PDOK-antwoorden zonder gegevens te versturen.
+
+## GitHub-updates
+
+Het Android-kanaal `bezorgroute/app` leest de geïnstalleerde versie en het werkelijke buildnummer uit de pakketbeheerder. Bij starten en hervatten controleert de app standaard maximaal eens per zes uur de 50 recentste GitHub-releases. De openbare API krijgt geen adresgegevens of tokens. De app bewaart het laatste geslaagde resultaat, het tijdstip, de voorkeur en de eventueel verborgen tag lokaal. De knop **Nu controleren** omzeilt het tijdsinterval. Een mislukking blokkeert de rit niet.
+
+Alleen gepubliceerde releases met een geüploade APK tellen mee, inclusief pre-releases. De app vergelijkt versienummers numeriek. Bij dezelfde versie vergelijkt de app buildnummers alleen binnen dezelfde reeks (lokaal onder 10000 of GitHub Actions vanaf 10000). De link gebruikt een gecontroleerde tag op de vaste GitHub-pagina. De app downloadt of installeert niets zelf. Android controleert bij installatie de ondertekening.
 
 ## Lokale OCR
 

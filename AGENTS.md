@@ -10,5 +10,6 @@
 - Voer daarnaast vanuit `integration` de zelfstandige SQLite-test uit met `flutter pub get` en `flutter test --no-pub`. De extra testbibliotheken horen niet bij de mobiele app.
 - Houd de gedrukte stopvolgorde aan, bewaar de oorspronkelijke regel en blokkeer tegenstrijdige nummers. Voeg pagina’s transactioneel toe. Verifieer adressen opnieuw na wijzigen of terugzetten van een kopie.
 - Respecteer de offlinekeuze bij import en herstel. Controleer bij aanvullen alleen nieuwe stops. Herken Hub Diemen uitsluitend op de laatste hubregel van een lijst die daarmee eindigt. Tel de hub mee voor de Maps-limiet en houd hem buiten de bezorg- en dozentotalen.
+- Laat de gebruiker elk opgezocht adres bevestigen. Verstuur alleen postcode en huisnummer naar PDOK. Respecteer bij hervatten de opgeslagen keuze. Houd GitHub-updatecontroles optioneel, zonder ritgegevens en zonder automatische installatie. Ondersteun ook gepubliceerde testversies met APK.
 - Houd de Maps-app expliciet als Android-bestemming aan. Gebruik maximaal negen tussenstops plus bestemming. Controleer de ARM64-APK, ondertekening en het buildnummer vóór publicatie.
 - Importeer Material via `package:material_ui/material_ui.dart`. Houd de analyse strikt. Publiceer een tijdelijke debugbuild uitsluitend als herkenbare testversie op handmatig verzoek. Gebruik voor updates de bestaande vaste sleutel.

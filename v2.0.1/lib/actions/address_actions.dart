@@ -118,7 +118,11 @@ extension _AddressActions on _RouteHomeState {
         await RoutePreferences.setLaunchedIds([]);
         if (mounted) _update(() => _launchedIds = []);
       }
-      if (await _setStop(stop) && mounted) _update(() => _tab = 1);
+      if (!await _setStop(stop) || !mounted) return;
+      _update(() {
+        _tab = 1;
+        _resumePdok = false;
+      });
     } catch (_) {
       _notice(
         _t(
@@ -126,8 +130,16 @@ extension _AddressActions on _RouteHomeState {
           'Could not save the change. Try again.',
         ),
       );
+      return;
     } finally {
       if (mounted) _update(() => _loading = false);
+    }
+    if (mounted &&
+        _autoPdok &&
+        !stop.isHub &&
+        !stop.isReady &&
+        stop.state == StopState.open) {
+      await _verifyAll(imported: [stop]);
     }
   }
 
@@ -169,57 +181,22 @@ extension _AddressActions on _RouteHomeState {
   }
 
   Future<void> _addStop() async {
-    final number = await showSettledDialog<int>(
-      context: context,
-      builder: (_) => ModalForm<int>(
-        initialValues: [
-          (_stops.isEmpty ? 1 : _stops.last.number + 1).toString(),
-        ],
-        builder: (ctx, fields, close) => AlertDialog(
-          title: Text(_t('Stop toevoegen', 'Add a stop')),
-          content: TextField(
-            controller: fields.single,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: _t('Stopnummer', 'Stop number'),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => close(null),
-              child: Text(_t('Annuleren', 'Cancel')),
-            ),
-            FilledButton(
-              onPressed: () =>
-                  close(int.tryParse(fields.single.text.trim()) ?? 0),
-              child: Text(_t('Verder', 'Next')),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (number == null || !mounted) return;
-    if (number < 1 || number > 250 || _stops.any((s) => s.number == number)) {
+    if (_busy) return;
+    if (_stops.length >= 250) {
       _notice(
-        _t(
-          'Stopnummer is ongeldig of bestaat al.',
-          'Invalid or duplicate stop number.',
-        ),
+        _t('Alle stopnummers zijn in gebruik.', 'All stop numbers are taken.'),
       );
       return;
     }
-    final edited = await editStopDialog(
+    final result = await addStopDialog(
       context,
-      DeliveryStop(
-        number: number,
-        street: '',
-        house: '',
-        postcode: '',
-        city: '',
-        checkMessage: 'Handmatig ingevoerd; controleer via PDOK.',
-      ),
+      used: _stops.map((s) => s.number).toSet(),
+      validator: _validator,
     );
+    if (!mounted || result == null) return;
+    final edited = result.edit
+        ? await editStopDialog(context, result.stop)
+        : result.stop;
     if (edited != null && mounted) await _saveEdited(edited);
   }
 
